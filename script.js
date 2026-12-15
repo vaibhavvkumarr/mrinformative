@@ -335,9 +335,9 @@ function bookCard(v){
   try{
     // Edit each book independently. To add another, duplicate one object and change its fields.
     const sampleBooks=[
-      {title:"Bhavishya Malika",about:"A few lines about what this book covers and who it is for.",cover:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1777653051/1_1_ptvp5y.png",pdf:"",payment_link:"https://rzp.io/l/bmalika",sample:true},
-      {title:"Black Magic",about:"A few lines about what this book covers and who it is for.",cover:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1777653058/2_1_slex16.png",pdf:"",payment_link:"https://rzp.io/rzp/blackmagicmrinformative",sample:true},
-      {title:"Kamasutra (ENG)",about:"A few lines about what this book covers and who it is for.",cover:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1777653053/3_1_m9uoa5.png",pdf:"",payment_link:"https://rzp.io/rzp/kamasutrabymrinformative",sample:true}
+      {title:"Bhavishya Malika",about:"The future was already written. Read the Bhavishya Malika and see what's coming. Centuries ago, it was written. Today, it's unfolding. Discover what the Bhavishya Malika foretells about the age we're living in.",cover:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1777653051/1_1_ptvp5y.png",pdf:"",payment_link:"https://rzp.io/l/bmalika",sample:true},
+      {title:"Black Magic",about:"Rituals, symbols and forbidden traditions. Uncover the shadowy side of the occult, if you dare to read on. Think twice before performing it.",cover:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1777653058/2_1_slex16.png",pdf:"",payment_link:"https://rzp.io/rzp/blackmagicmrinformative",sample:true},
+      {title:"Kamasutra (ENG)",about:"Written over 1,500 years ago, still the world's most famous guide to love. Rediscover the Kamasutra, the art of intimacy, connection and living well.",cover:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1777653053/3_1_m9uoa5.png",pdf:"",payment_link:"https://rzp.io/rzp/kamasutrabymrinformative",sample:true}
     ];
     const list=live?await api("/rest/v1/books?select=*&order=created_at.desc"):sampleBooks;
     grid.append(...list.map(bookCard));
