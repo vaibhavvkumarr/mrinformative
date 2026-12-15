@@ -27,6 +27,13 @@ const NEWS={
   "Science":["BBC News","https://feeds.bbci.co.uk/news/science_and_environment/rss.xml","https://www.bbc.com/news/science_and_environment"],
   "Technology":["BBC News","https://feeds.bbci.co.uk/news/technology/rss.xml","https://www.bbc.com/news/technology"],
   "Business":["BBC News","https://feeds.bbci.co.uk/news/business/rss.xml","https://www.bbc.com/news/business"]};
+const NEWS_IMAGES={
+  "India":"https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=720&q=80",
+  "World":"https://images.unsplash.com/photo-1521295121783-8a321d551ad2?auto=format&fit=crop&w=720&q=80",
+  "Science":"https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=720&q=80",
+  "Technology":"https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=720&q=80",
+  "Business":"https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=720&q=80"
+};
 const newsCache={};let newsTopic="India",newsReady=false;
 function openNews(){
   if(!newsReady){
@@ -36,24 +43,34 @@ function openNews(){
   document.querySelectorAll("#news-tabs button").forEach(b=>b.setAttribute("aria-pressed",b.textContent===newsTopic));
   showNews(newsTopic);
 }
-function newsCard(item,source){
+function newsCard(item,source,topic){
   const el=(t,cls,text)=>{const n=document.createElement(t);if(cls)n.className=cls;if(text)n.textContent=text;return n};
   const ok=/^https:\/\//.test(item.link||""),row=el(ok?"a":"div","headline");
   if(ok){row.href=item.link;row.target="_blank";row.rel="noopener"}
   const parse=h=>new DOMParser().parseFromString(h||"","text/html").body.textContent.trim();
+  const descriptionDoc=new DOMParser().parseFromString(item.description||"","text/html");
+  const imageUrl=[item.thumbnail,item.enclosure?.link,descriptionDoc.querySelector("img")?.src].find(u=>/^https:\/\//.test(u||""))||NEWS_IMAGES[topic];
   const when=item.pubDate?new Date(item.pubDate.replace(" ","T")+"Z"):null;
-  const d=parse(item.description);
-  row.append(el("h3","",parse(item.title)));
-  if(d)row.append(el("p","",d.length>140?d.slice(0,137).trim()+"…":d));
-  row.append(el("small","",source+(when&&!isNaN(when)?" · "+when.toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}):"")));
+  const d=descriptionDoc.body.textContent.trim();
+  if(imageUrl){const img=el("img","headline-image");img.src=imageUrl;img.alt="";img.loading="lazy";row.append(img);row.classList.add("has-image")}
+  const copy=el("div","headline-copy");
+  copy.append(el("h3","",parse(item.title)));
+  if(d)copy.append(el("p","",d.length>140?d.slice(0,137).trim()+"…":d));
+  copy.append(el("small","",source+(when&&!isNaN(when)?" · "+when.toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}):"")));
+  row.append(copy);
   return row;
 }
 function newsFallback(topic,message){
   const[source,,home]=NEWS[topic],grid=document.getElementById("news-grid"),stat=document.getElementById("news-stat");
   if(!grid||!stat)return;
   stat.textContent=message;
-  const a=document.createElement("a");a.className="btn red";a.href=home;a.target="_blank";a.rel="noopener";a.textContent="Read "+topic+" news on "+source+" ↗";
-  grid.replaceChildren(a);
+  const feature=document.createElement("article");feature.className="news-feature";
+  const img=document.createElement("img");img.src=NEWS_IMAGES[topic];img.alt="";img.loading="lazy";
+  const body=document.createElement("div"),label=document.createElement("span"),title=document.createElement("h3"),a=document.createElement("a");
+  body.className="news-feature-body";label.className="news-feature-label";label.textContent=topic+" briefing";
+  title.textContent="Explore the latest in "+topic;
+  a.className="btn red";a.href=home;a.target="_blank";a.rel="noopener";a.textContent="Read "+topic+" news on "+source+" ↗";
+  body.append(label,title,a);feature.append(img,body);grid.replaceChildren(feature);
 }
 async function showNews(topic){
   const grid=document.getElementById("news-grid"),stat=document.getElementById("news-stat"),[source,feed]=NEWS[topic];
@@ -70,7 +87,7 @@ async function showNews(topic){
   }
   if(newsTopic!==topic)return;
   stat.textContent="Headlines from "+source+". Tap a headline to read the story.";
-  grid.replaceChildren(...newsCache[topic].items.map(i=>newsCard(i,source)));
+  grid.replaceChildren(...newsCache[topic].items.map(i=>newsCard(i,source,topic)));
 }
 function setMenu(open){
   document.querySelector('nav[aria-label="Main"]').classList.toggle("open",open);
@@ -122,14 +139,20 @@ async function liveFacts(){
     src:SUPABASE_URL+"/storage/v1/object/public/"+BUCKET+"/"+encodeURIComponent(f.name),likes:likes[f.name]||0}));
 }
 function sampleFacts(){
-  return [["8 min","Sunlight takes just over eight minutes to reach Earth."],["243","Venus takes about 243 Earth days to spin once, longer than its year."],["3","An octopus has three hearts."],["206","A typical adult skeleton has 206 bones."],["2023","Chandrayaan-3 landed near the Moon's south pole."],["Berry","A banana is a berry. A strawberry is not."]].map(([big,text],i)=>{
+  // Add each Cloudinary URL to that fact's image field; duplicate an entry to add a card.
+  const facts=[
+    {big:"8 min",title:"It was already there in our vedas.",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1797320414/11_iyoloa.jpg"},
+    
+  ];
+  return facts.map(({big,title,image},i)=>{
+    const text=title;
     const cv=document.createElement("canvas");cv.width=800;cv.height=1000;const g=cv.getContext("2d");
     const bg=g.createLinearGradient(0,0,800,1000);bg.addColorStop(0,"#050304");bg.addColorStop(1,"#8d0a12");g.fillStyle=bg;g.fillRect(0,0,800,1000);
     g.textAlign="center";g.fillStyle="#ff4d55";g.font="800 190px system-ui,sans-serif";g.fillText(big,400,420);
     g.fillStyle="#fff";g.font="40px system-ui,sans-serif";let line="",y=560;
     for(const w of text.split(" ")){if(g.measureText(line+w).width>640){g.fillText(line.trim(),400,y);y+=58;line=""}line+=w+" "}
     g.fillText(line.trim(),400,y);g.font="600 30px system-ui,sans-serif";g.fillStyle="#b7a3a5";g.fillText("MR INFORMATIVE",400,930);
-    return{file:"fact-sample-"+(i+1)+".png",title:text,src:cv.toDataURL("image/png"),likes:0};
+    return{file:"fact-sample-"+(i+1)+".png",title:text,src:image||cv.toDataURL("image/png"),likes:0};
   });
 }
 async function toBlob(src){
@@ -175,9 +198,8 @@ function card(f){
   try{
     const list=live?await liveFacts():sampleFacts();
     grid.append(...list.map(card));
-    stat.textContent=!live?"Sample images. Yours will appear here once your cloud storage is connected.":list.length?"Like, share or save any fact.":"No facts yet. Check back soon.";
     showFact();
-  }catch{stat.textContent="Facts couldn't load. Refresh the page to try again."}
+  }catch{grid.replaceChildren()}
 })();
 
 /* ===== VIDEOS: rows come from the "videos" table in Supabase ===== */
@@ -189,35 +211,51 @@ function thumbUrl(v){
   const id=youtubeId(v.link);return id?"https://i.ytimg.com/vi/"+id+"/hqdefault.jpg":"";
 }
 function sampleVideos(){
-  const base="https://www.youtube.com/@mr.informative/";
-  const make=(title,short)=>{
-    const w=short?360:640,h=short?640:360,cv=document.createElement("canvas");cv.width=w;cv.height=h;const g=cv.getContext("2d");
-    const bg=g.createLinearGradient(0,0,w,h);bg.addColorStop(0,"#050304");bg.addColorStop(1,"#8d0a12");g.fillStyle=bg;g.fillRect(0,0,w,h);
-    const x=w/2,y=h*.42;g.fillStyle="#e3101c";g.beginPath();g.arc(x,y,44,0,7);g.fill();
-    g.fillStyle="#fff";g.beginPath();g.moveTo(x-14,y-23);g.lineTo(x+22,y);g.lineTo(x-14,y+23);g.fill();
-    g.textAlign="center";g.font="700 34px system-ui,sans-serif";g.fillText(title,x,h*.78);
-    return{title,short,link:base+(short?"shorts":"videos"),src:cv.toDataURL("image/png")};
-  };
-  return [...["Space","History","Science","Mystery","Technology","India"].map(t=>make(t,true)),...["Science","Documentary","Economy"].map(t=>make(t,false))];
+  const links=[
+    
+    "https://youtube.com/shorts/YiJMM-MGPsc?si=CMh7sHhdh0bclRC5",
+    "https://youtube.com/shorts/0gWCi_G_QBU?si=5RLQTtMMcficQl1V",
+    "https://youtube.com/shorts/gwNsJV1_PNI?si=8BEyhd4r4x10_2PG",
+    "https://youtube.com/shorts/X7NsGXUJVMI?si=0BCZMEZznBIJycK8",
+    "https://youtube.com/shorts/dMusSTLmEfs?si=aGOX5eUHgOCVAL7l",
+    "https://youtube.com/shorts/8XGENgvV9jg?si=giq8a7v1cVxjIfqU"
+  ];
+  return links.map(link=>{const video={short:true,link};return{...video,src:thumbUrl(video)}});
 }
 function videoCard(v){
   const a=document.createElement("a");a.className="vid";a.href=v.link;a.target="_blank";a.rel="noopener";
   const img=document.createElement("img");img.src=v.src;img.alt="";img.loading="lazy";
-  const t=document.createElement("span");t.textContent=v.title||"Watch video";
-  a.append(img,t);return a;
+  a.append(img);
+  if(v.title){const t=document.createElement("span");t.textContent=v.title;a.append(t)}
+  return a;
 }
 for(const [id,dir] of [["sprev",-1],["snext",1]]){const b=document.getElementById(id);if(b)b.onclick=()=>{const r=document.getElementById("shorts-row");r?.scrollBy({left:dir*r.clientWidth*.8,behavior:"smooth"})}}
+{
+  const row=document.getElementById("shorts-row");let timer=0,direction=1;
+  row?.addEventListener("mouseenter",()=>{
+    if(matchMedia("(pointer: coarse)").matches||timer)return;
+    timer=setInterval(()=>{
+      const end=row.scrollWidth-row.clientWidth;
+      if(end<=0)return;
+      if(row.scrollLeft>=end-4)direction=-1;
+      else if(row.scrollLeft<=4)direction=1;
+      row.scrollBy({left:direction*Math.max(140,row.clientWidth*.7),behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+    },2200);
+  });
+  row?.addEventListener("mouseleave",()=>{clearInterval(timer);timer=0});
+}
 (async()=>{
   const grid=document.getElementById("videos-grid"),stat=document.getElementById("vstat");
   if(!grid||!stat)return;
   try{
+    const suppliedShorts=sampleVideos();
     const list=live?(await api("/rest/v1/videos?select=*&order=created_at.desc"))
-      .filter(v=>/^https:\/\//.test(v.link||"")).map(v=>({...v,short:Boolean(v.is_short)||v.link.includes("/shorts/"),src:thumbUrl(v)})):sampleVideos();
+      .filter(v=>/^https:\/\//.test(v.link||"")).map(v=>({...v,short:Boolean(v.is_short)||v.link.includes("/shorts/"),src:thumbUrl(v)})):suppliedShorts;
+    const shortsList=live?[...suppliedShorts,...list.filter(v=>v.short&&!suppliedShorts.some(s=>s.link===v.link))]:suppliedShorts;
     const shorts=document.getElementById("shorts-row");
-    shorts?.append(...list.filter(v=>v.short).map(videoCard));
+    shorts?.append(...shortsList.map(videoCard));
     grid.append(...list.filter(v=>!v.short).map(videoCard));
-    stat.textContent=!live?"Sample thumbnails. Yours will appear here once your cloud storage is connected.":list.length?"Tap a thumbnail to watch.":"No videos yet. Check back soon.";
-  }catch{stat.textContent="Videos couldn't load. Refresh the page to try again."}
+  }catch{grid.replaceChildren()}
 })();
 
 /* ===== EXCLUSIVE: rows come from the "stories" table. This table is public:
@@ -225,22 +263,10 @@ for(const [id,dir] of [["sprev",-1],["snext",1]]){const b=document.getElementByI
 function razorpayUrl(u){
   try{const x=new URL(u);return x.protocol==="https:"&&/(^|\.)(razorpay\.com|razorpay\.me|rzp\.io)$/.test(x.hostname)?x.href:""}catch{return""}
 }
-function sampleCover(n){
-  const cv=document.createElement("canvas");cv.width=800;cv.height=450;const g=cv.getContext("2d");
-  const sky=g.createLinearGradient(0,0,0,450);sky.addColorStop(0,"#0a0304");sky.addColorStop(1,"#b0121c");g.fillStyle=sky;g.fillRect(0,0,800,450);
-  let r=n*97;const rnd=()=>(r=(r*9301+49297)%233280)/233280;
-  g.fillStyle="#fff";for(let i=0;i<70;i++){g.globalAlpha=.2+rnd()*.7;g.fillRect(rnd()*800,rnd()*260,2,2)}g.globalAlpha=1;
-  g.fillStyle="#ffd9d9";g.beginPath();g.arc([600,190,400][n-1],130,58,0,7);g.fill();
-  g.fillStyle="#050304";g.beginPath();g.moveTo(0,450);
-  if(n===1){for(let x=0;x<=800;x+=100)g.lineTo(x,x%200?230+rnd()*60:340)}
-  else if(n===2){for(let x=0;x<800;x+=50){const h=240+rnd()*110;g.lineTo(x,h);g.lineTo(x+50,h)}}
-  else{for(let x=0;x<=800;x+=40){g.lineTo(x,350);g.lineTo(x+20,270+rnd()*50)}}
-  g.lineTo(800,450);g.fill();
-  return cv.toDataURL("image/png");
-}
 function storyCard(v){
   const el=(t,cls,text)=>{const n=document.createElement(t);if(cls)n.className=cls;if(text)n.textContent=text;return n};
   const card=el("article","story-card"),body=el("div","body"),foot=el("div","foot");
+  if(v.comingSoon){body.append(el("h3","",v.title),el("p","",v.about));card.append(body);return card}
   const c=(v.cover||"").trim();
   if(v.sample){const img=el("img");img.alt="";img.src=v.sample;card.append(img)}
   if(c){const img=el("img");img.alt="";img.loading="lazy";img.src=c.startsWith("https://")?c:SUPABASE_URL+"/storage/v1/object/public/covers/"+encodeURIComponent(c);card.append(img)}
@@ -253,13 +279,13 @@ function storyCard(v){
   body.append(foot);card.append(body);return card;
 }
 (async()=>{
-  const grid=document.getElementById("stories-grid"),stat=document.getElementById("xstat");
-  if(!grid||!stat)return;
-  try{
-    const list=live?await api("/rest/v1/stories?select=*&order=created_at.desc"):[1,2,3].map(n=>({title:"Sample story "+n,about:"A short teaser about your story goes here, enough to make viewers curious.",sample:sampleCover(n)}));
-    grid.append(...list.map(storyCard));
-    stat.textContent=!live?"Sample stories. Yours will appear here once your cloud is connected.":list.length?"Pick a story and press Watch now.":"No stories yet. Check back soon.";
-  }catch{stat.textContent="Stories couldn't load. Refresh the page to try again."}
+  const grid=document.getElementById("stories-grid");
+  if(!grid)return;
+  // Duplicate an entry here to add another exclusive story later.
+  const exclusiveStories=[
+    {title:"Coming Soon...",about:"More exclusive stories are on the way.",comingSoon:true}
+  ];
+  grid.append(...exclusiveStories.map(storyCard));
 })();
 
 /* ===== BOOKS: rows come from the "books" table.
@@ -293,7 +319,7 @@ function bookCard(v){
   const el=(t,cls,text)=>{const n=document.createElement(t);if(cls)n.className=cls;if(text)n.textContent=text;return n};
   const card=el("article","story-card book"),body=el("div","body"),foot=el("div","foot");
   const c=(v.cover||"").trim();
-  const src=v.sample||(c.startsWith("https://")?c:c?SUPABASE_URL+"/storage/v1/object/public/covers/"+encodeURIComponent(c):"");
+  const src=(v.cover||"").startsWith("https://")?v.cover:c?SUPABASE_URL+"/storage/v1/object/public/covers/"+encodeURIComponent(c):"";
   if(src){const img=el("img");img.alt="Cover of "+v.title;img.loading="lazy";img.src=src;card.append(img)}
   const note=el("p");note.setAttribute("aria-live","polite");
   body.append(el("h3","",v.title),el("p","",v.about));
@@ -307,10 +333,15 @@ function bookCard(v){
   const grid=document.getElementById("books-grid"),stat=document.getElementById("bstat");
   if(!grid||!stat)return;
   try{
-    const list=live?await api("/rest/v1/books?select=*&order=created_at.desc"):[1,2,3].map(n=>({title:"Sample Book "+n,about:"A few lines about what this book covers and who it is for.",sample:sampleBookCover(n)}));
+    // Edit each book independently. To add another, duplicate one object and change its fields.
+    const sampleBooks=[
+      {title:"Bhavishya Malika",about:"A few lines about what this book covers and who it is for.",cover:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1777653051/1_1_ptvp5y.png",pdf:"",payment_link:"https://rzp.io/l/bmalika",sample:true},
+      {title:"Black Magic",about:"A few lines about what this book covers and who it is for.",cover:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1777653058/2_1_slex16.png",pdf:"",payment_link:"https://rzp.io/rzp/blackmagicmrinformative",sample:true},
+      {title:"Kamasutra (ENG)",about:"A few lines about what this book covers and who it is for.",cover:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1777653053/3_1_m9uoa5.png",pdf:"",payment_link:"https://rzp.io/rzp/kamasutrabymrinformative",sample:true}
+    ];
+    const list=live?await api("/rest/v1/books?select=*&order=created_at.desc"):sampleBooks;
     grid.append(...list.map(bookCard));
-    stat.textContent=!live?"Sample books. Yours will appear here once your cloud is connected.":list.length?"Pick a book and download it.":"No books yet. Check back soon.";
-  }catch{stat.textContent="Books couldn't load. Refresh the page to try again."}
+  }catch{grid.replaceChildren();}
 })();
 
 /* ===== DEVELOPMENT and JOBS: rows come from the "apps" and "jobs" tables ===== */
@@ -326,36 +357,45 @@ function sampleImage(label,n){
 }
 function listingCard(v,url,label,missing){
   const el=(t,cls,text)=>{const n=document.createElement(t);if(cls)n.className=cls;if(text)n.textContent=text;return n};
-  const card=el("article","story-card"),body=el("div","body"),foot=el("div","foot"),note=el("p");
+  const card=el("article",v.horizontal?"story-card horizontal-listing":"story-card"),body=el("div","body"),foot=el("div","foot"),note=el("p");
   note.setAttribute("aria-live","polite");
   const c=(v.image||"").trim();
   const src=v.sample||(c.startsWith("https://")?c:c?SUPABASE_URL+"/storage/v1/object/public/covers/"+encodeURIComponent(c):"");
+  if(v.horizontal&&!src)card.classList.add("text-only");
   if(src){const img=el("img");img.alt="";img.loading="lazy";img.src=src;card.append(img)}
   body.append(el("h3","",v.title),el("p","",v.about));
   if(url){const a=el("a","btn red",label);a.href=url;a.target="_blank";a.rel="noopener";foot.append(a)}
   else{const b=el("button","btn red",label);b.type="button";b.onclick=()=>note.textContent=missing;foot.append(b)}
   body.append(foot,note);card.append(body);return card;
 }
-async function listing(name,table,samples,toCard,ready,empty){
+async function listing(name,table,samples,toCard,ready,empty,subtitle){
   const grid=document.getElementById(name+"-grid"),stat=document.getElementById(name+"-stat");
   if(!grid||!stat)return;
   try{
     const list=live?await api("/rest/v1/"+table+"?select=*&order=created_at.desc"):samples();
     grid.append(...list.map(toCard));
-    stat.textContent=!live?"Sample entries. Yours will appear here once your cloud is connected.":list.length?ready:empty;
+    stat.textContent=subtitle||(!live?"Sample entries. Yours will appear here once your cloud is connected.":list.length?ready:empty);
   }catch{stat.textContent="This list couldn't load. Refresh the page to try again."}
 }
 if(document.getElementById("development-grid"))listing("development","apps",
-  ()=>[1,2,3].map(n=>({title:"Sample app "+n,about:"A few lines about what this app does.",sample:sampleImage("App "+n,n)})),
+  // Edit each app independently. To add another, duplicate one object and change its fields.
+  ()=>[
+    {title:"Ridr",about:"A vehicle rental manager app.",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1797318501/app_icon_vaef26.png",link:"https://play.google.com/store/apps/details?id=com.mrinformative.ridr"},
+    {title:"Binaural Beats",about:"Tune your brain to focus mode.",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1797318765/bb_yodk8w.png",link:"https://play.google.com/store/apps/details?id=com.vaibhavkumar.binauralbeats"},
+    // {title:"Sample app 3",about:"A few lines about what this app does.",image:sampleImage("App 3",3),link:""}
+  ],
   v=>listingCard(v,safeUrl(v.link),"Get app",live?"The link for this app isn't ready yet.":"Sample app. Your app link will open from this button."),
-  "Apps I have built.","No apps listed yet. Check back soon.");
+  "Apps I have built.","No apps listed yet. Check back soon.","Simple, useful apps you can download today");
 if(document.getElementById("jobs-grid"))listing("jobs","jobs",
-  ()=>[1,2,3].map(n=>({title:"Sample job "+n,about:"Role, location, what the work involves and who should apply.",sample:sampleImage("Job "+n,n)})),
+  // Edit each job independently. To add another, duplicate one object and change its fields.
+  ()=>[
+    {title:"Full-Time Social Media Creator",about:"Create engaging content for Mr Informative across Instagram, YouTube and other social platforms.\n\nWhat you’ll do:\n• Edit short-form videos, reels and longer videos.\n• Create thumbnails, graphics and social media posts.\n• Help plan content, write captions and keep up with trends.\n\nWhat you’ll need:\n• Hands-on experience with Adobe Premiere Pro and Photoshop.\n• Familiarity with tools such as After Effects, Canva or similar is a plus.\n• A strong eye for storytelling, design and social media trends.\n\nSalary:\n₹20,000 per month for the first 3 months, then ₹30,000 per month for the full-time role.",image:"",form_link:"https://forms.gle/YyL7xVw9m2VQWcio7",horizontal:true}
+  ],
   v=>listingCard(v,safeUrl(v.form_link,/^(docs\.google\.com|forms\.gle)$/),"Apply now",live?"Applications aren't open for this job yet.":"Sample job. Your Google Form will open from this button."),
   "Open roles. Apply through the form.","No openings right now. Check back soon.");
 
 /* ===== FOOTER: paste your links here ===== */
-const INSTAGRAM="";  // e.g. https://www.instagram.com/yourname
+const INSTAGRAM="https://www.instagram.com/mrinformative/";
 const FACEBOOK="";   // e.g. https://www.facebook.com/yourpage
 const X_LINK="";     // e.g. https://x.com/yourname
 const SNAPCHAT="";   // e.g. https://www.snapchat.com/add/yourname
