@@ -21,74 +21,6 @@ if(document.getElementById("deck"))document.getElementById("deck").onclick=()=>{
   document.getElementById("dbig").textContent=DECK[di][0];document.getElementById("dtext").textContent=DECK[di][1];
   if(!matchMedia("(prefers-reduced-motion: reduce)").matches)dcard.animate([{transform:"translateX(70px) rotate(9deg)",opacity:.2},{transform:"none",opacity:1}],{duration:380,easing:"cubic-bezier(.2,.8,.2,1)"});
 };
-const NEWS={
-  "India":["The Hindu","https://www.thehindu.com/news/national/feeder/default.rss","https://www.thehindu.com/news/national/"],
-  "World":["BBC News","https://feeds.bbci.co.uk/news/world/rss.xml","https://www.bbc.com/news/world"],
-  "Science":["BBC News","https://feeds.bbci.co.uk/news/science_and_environment/rss.xml","https://www.bbc.com/news/science_and_environment"],
-  "Technology":["BBC News","https://feeds.bbci.co.uk/news/technology/rss.xml","https://www.bbc.com/news/technology"],
-  "Business":["BBC News","https://feeds.bbci.co.uk/news/business/rss.xml","https://www.bbc.com/news/business"]};
-const NEWS_IMAGES={
-  "India":"https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=720&q=80",
-  "World":"https://images.unsplash.com/photo-1521295121783-8a321d551ad2?auto=format&fit=crop&w=720&q=80",
-  "Science":"https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=720&q=80",
-  "Technology":"https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=720&q=80",
-  "Business":"https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=720&q=80"
-};
-const newsCache={};let newsTopic="India",newsReady=false;
-function openNews(){
-  if(!newsReady){
-    newsReady=true;
-    for(const t in NEWS){const b=document.createElement("button");b.type="button";b.textContent=t;b.onclick=()=>{newsTopic=t;openNews()};document.getElementById("news-tabs").appendChild(b)}
-  }
-  document.querySelectorAll("#news-tabs button").forEach(b=>b.setAttribute("aria-pressed",b.textContent===newsTopic));
-  showNews(newsTopic);
-}
-function newsCard(item,source,topic){
-  const el=(t,cls,text)=>{const n=document.createElement(t);if(cls)n.className=cls;if(text)n.textContent=text;return n};
-  const ok=/^https:\/\//.test(item.link||""),row=el(ok?"a":"div","headline");
-  if(ok){row.href=item.link;row.target="_blank";row.rel="noopener"}
-  const parse=h=>new DOMParser().parseFromString(h||"","text/html").body.textContent.trim();
-  const descriptionDoc=new DOMParser().parseFromString(item.description||"","text/html");
-  const imageUrl=[item.thumbnail,item.enclosure?.link,descriptionDoc.querySelector("img")?.src].find(u=>/^https:\/\//.test(u||""))||NEWS_IMAGES[topic];
-  const when=item.pubDate?new Date(item.pubDate.replace(" ","T")+"Z"):null;
-  const d=descriptionDoc.body.textContent.trim();
-  if(imageUrl){const img=el("img","headline-image");img.src=imageUrl;img.alt="";img.loading="lazy";row.append(img);row.classList.add("has-image")}
-  const copy=el("div","headline-copy");
-  copy.append(el("h3","",parse(item.title)));
-  if(d)copy.append(el("p","",d.length>140?d.slice(0,137).trim()+"…":d));
-  copy.append(el("small","",source+(when&&!isNaN(when)?" · "+when.toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}):"")));
-  row.append(copy);
-  return row;
-}
-function newsFallback(topic,message){
-  const[source,,home]=NEWS[topic],grid=document.getElementById("news-grid"),stat=document.getElementById("news-stat");
-  if(!grid||!stat)return;
-  stat.textContent=message;
-  const feature=document.createElement("article");feature.className="news-feature";
-  const img=document.createElement("img");img.src=NEWS_IMAGES[topic];img.alt="";img.loading="lazy";
-  const body=document.createElement("div"),label=document.createElement("span"),title=document.createElement("h3"),a=document.createElement("a");
-  body.className="news-feature-body";label.className="news-feature-label";label.textContent=topic+" briefing";
-  title.textContent="Explore the latest in "+topic;
-  a.className="btn red";a.href=home;a.target="_blank";a.rel="noopener";a.textContent="Read "+topic+" news on "+source+" ↗";
-  body.append(label,title,a);feature.append(img,body);grid.replaceChildren(feature);
-}
-async function showNews(topic){
-  const grid=document.getElementById("news-grid"),stat=document.getElementById("news-stat"),[source,feed]=NEWS[topic];
-  if(!grid||!stat)return;
-  if(window.claude){newsFallback(topic,"Live headlines load on your hosted website. This preview can't fetch them.");return}
-  const hit=newsCache[topic];
-  if(!hit||Date.now()-hit.at>600000){
-    grid.replaceChildren();stat.textContent="Loading headlines…";
-    try{
-      const r=await fetch("https://api.rss2json.com/v1/api.json?rss_url="+encodeURIComponent(feed));
-      const d=await r.json();if(d.status!=="ok"||!d.items?.length)throw new Error("feed");
-      newsCache[topic]={at:Date.now(),items:d.items};
-    }catch{if(newsTopic===topic)newsFallback(topic,"Headlines couldn't load right now. Try again in a few minutes.");return}
-  }
-  if(newsTopic!==topic)return;
-  stat.textContent="Headlines from "+source+". Tap a headline to read the story.";
-  grid.replaceChildren(...newsCache[topic].items.map(i=>newsCard(i,source,topic)));
-}
 function setMenu(open){
   document.querySelector('nav[aria-label="Main"]').classList.toggle("open",open);
   document.querySelector(".menu").setAttribute("aria-expanded",open);
@@ -97,15 +29,14 @@ document.querySelector(".menu").onclick=e=>setMenu(e.currentTarget.getAttribute(
 document.getElementById("menu-links").addEventListener("click",e=>{if(e.target.closest("a"))setMenu(false)});
 addEventListener("keydown",e=>{if(e.key==="Escape")setMenu(false)});
 function route(){
-  const names=["home","facts","videos","exclusive","purchase","development","jobs","news","explore"],h=location.hash.slice(1);
+  const names=["home","facts","videos","exclusive","purchase","development","jobs","arena","explore"],h=location.hash.slice(1);
   const file=location.pathname.split("/").pop()||"index.html";
-  const pageByFile={"index.html":"home","facts.html":"facts","videos.html":"videos","news.html":"news","exclusive.html":"exclusive","books.html":"purchase","apps.html":"development","jobs.html":"jobs","explore.html":"explore"};
+  const pageByFile={"index.html":"home","facts.html":"facts","videos.html":"videos","arena.html":"arena","exclusive.html":"exclusive","books.html":"purchase","apps.html":"development","jobs.html":"jobs","explore.html":"explore"};
   const n=h.startsWith("fact-")?"facts":pageByFile[file]||"home";
   document.querySelectorAll(".page").forEach(p=>p.hidden=p.dataset.page!==n);
   document.querySelectorAll(".links a").forEach(a=>a.getAttribute("href")===file?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
   scrollTo({top:0,behavior:"instant"});
   setMenu(false);
-  if(n==="news")openNews();
   showFact();
 }
 function showFact(){const h=location.hash.slice(1);if(h.startsWith("fact-"))document.getElementById(h)?.scrollIntoView()}
@@ -992,4 +923,72 @@ const STORY_SECONDS=5;   // how long each image stays
     auth.onChange(u=>{if((u?.id||null)===(me?.id||null))return;me=u;renderComposer();load(true)});
   });
   renderComposer();
+})();
+
+/* ===== ARENA: edit your challenges here =====
+   Fields: title, about, prize (optional), ends ("YYYY-MM-DD", optional),
+   link (where "Take part" goes: a page of this site like "explore.html", or an https:// link; optional) */
+const CHALLENGES=[
+  {title:"Mr Informative Rocks",about:"Sign up, then post “Mr Informative rocks” on the Explore page. 5 random winners will win wireless speakers!",prize:"5 wireless speakers",ends:"2027-01-23",link:"explore.html"},
+  // {title:"Fact Hunt",about:"Find the most surprising fact about space and post it on Explore.",prize:"₹1,000",ends:"2027-02-28",link:"https://forms.gle/..."},
+];
+/* ============================================= */
+(()=>{
+  const box=document.getElementById("challenges");
+  if(!box)return;
+  const mk=(t,cls,text)=>{const n=document.createElement(t);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
+  const empty=(icon,title,text)=>{const e=mk("div","ar-empty"),i=mk("i","fas "+icon);i.setAttribute("aria-hidden","true");e.append(i,mk("strong",null,title),mk("span",null,text));return e};
+  function endsLabel(d){
+    if(!d)return null;
+    const end=new Date(d+"T23:59:59"),days=Math.ceil((end-Date.now())/864e5);
+    if(isNaN(end))return null;
+    if(days<0)return["Ended","over"];
+    if(days===0)return["Ends today","soon"];
+    return[days===1?"1 day left":days+" days left",days<=3?"soon":""];
+  }
+  // open challenges first, ended ones after
+  const list=CHALLENGES.filter(c=>c&&c.title).map(c=>({...c,_e:endsLabel(c.ends)}))
+    .sort((a,b)=>(a._e?.[1]==="over")-(b._e?.[1]==="over"));
+  if(!list.length)box.append(empty("fa-flag-checkered","No challenges live right now","New challenges are coming soon. Check back here."));
+  for(const c of list){
+    const card=mk("article","ar-card"),top=mk("div","ar-top"),foot=mk("div","ar-foot");
+    const over=c._e?.[1]==="over";if(over)card.classList.add("over");
+    top.append(mk("span","ar-tag "+(c._e?.[1]||""),c._e?.[0]||"Open"));
+    if(c.prize){const p=mk("span","ar-prize"),i=mk("i","fas fa-trophy");i.setAttribute("aria-hidden","true");p.append(i," "+c.prize);top.append(p)}
+    card.append(top,mk("h3",null,c.title),mk("p",null,c.about||""));
+    if(c.ends&&!over){const d=new Date(c.ends+"T00:00:00");if(!isNaN(d))card.append(mk("span","ar-date","Open till "+d.toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"})))}
+    const link=String(c.link||"").trim(),ext=/^https:\/\//.test(link),inner=/^[\w-]+\.html(#[\w-]*)?$/.test(link);
+    if(over)foot.append(mk("span","ar-done","This challenge has ended"));
+    else if(ext||inner){const a=mk("a","btn red","Take part");a.href=link;if(ext){a.target="_blank";a.rel="noopener"}foot.append(a)}
+    else foot.append(mk("span","ar-done","Details coming soon"));
+    card.append(foot);box.append(card);
+  }
+})();
+
+/* ===== ARENA: previous winners. Paste a photo link and the winner's name =====
+   Fields: name, image (photo link), prize (what they won, optional), challenge (which challenge, optional) */
+const PREVIOUS_WINNERS=[
+  // {name:"Riya Sharma",image:"https://res.cloudinary.com/.../riya.jpg",prize:"Wireless speaker",challenge:"Mr Informative Rocks"},
+];
+/* ============================================================================ */
+(()=>{
+  const box=document.getElementById("winners");if(!box)return;
+  const mk=(t,cls,text)=>{const n=document.createElement(t);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
+  const list=PREVIOUS_WINNERS.filter(w=>w&&w.name);
+  if(!list.length){
+    const e=mk("div","ar-empty"),i=mk("i","fas fa-medal");i.setAttribute("aria-hidden","true");
+    e.append(i,mk("strong",null,"Winners will appear here"),mk("span",null,"Take part in a challenge and you could be next!"));
+    box.append(e);return;
+  }
+  for(const w of list){
+    const fig=mk("figure","ar-winner"),ph=mk("div","ar-photo"),cap=mk("figcaption");
+    const src=String(w.image||"").trim();
+    const initial=()=>{ph.replaceChildren(mk("span","ar-initial",w.name[0].toUpperCase()))};
+    if(src){const img=mk("img");img.src=src;img.alt="Photo of "+w.name;img.loading="lazy";img.onerror=initial;ph.append(img)}else initial();
+    ph.append(mk("span","ar-badge","🏆"));
+    cap.append(mk("strong","ar-wname",w.name));
+    if(w.prize)cap.append(mk("span","ar-wprize",w.prize));
+    if(w.challenge)cap.append(mk("span","ar-wchal",w.challenge));
+    fig.append(ph,cap);box.append(fig);
+  }
 })();
