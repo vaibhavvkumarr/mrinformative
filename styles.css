@@ -1542,3 +1542,69 @@ blockquote{
 }
 
 }
+
+/* glossy navbar logo */
+nav[aria-label="Main"] .brand{
+  position:relative;
+  border-radius:50%;
+  overflow:hidden;
+  isolation:isolate;
+  box-shadow:0 0 0 2px #f2f2f6,0 0 0 3px #55555c,0 3px 8px #000
+}
+
+nav[aria-label="Main"] .mark{
+  filter:saturate(1.15) contrast(1.05);
+  box-shadow:none
+}
+
+/* curved top highlight + soft bottom reflection */
+nav[aria-label="Main"] .brand::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:50%;
+  pointer-events:none;
+  z-index:2;
+  background:
+    radial-gradient(ellipse 85% 55% at 50% 8%,rgba(255,255,255,.75) 0%,rgba(255,255,255,.25) 45%,transparent 70%),
+    radial-gradient(ellipse 70% 30% at 50% 100%,rgba(255,255,255,.22),transparent 70%);
+  box-shadow:inset 0 -6px 10px rgba(0,0,0,.35),inset 0 2px 3px rgba(255,255,255,.5)
+}
+
+/* moving glint */
+nav[aria-label="Main"] .brand::after{
+  content:"";
+  position:absolute;
+  top:-20%;
+  bottom:-20%;
+  left:0;
+  width:45%;
+  pointer-events:none;
+  z-index:3;
+  background:linear-gradient(105deg,transparent,rgba(255,255,255,.7),transparent);
+  transform:translateX(-160%) skewX(-15deg);
+  animation:logoGlint 4s ease-in-out infinite
+}
+
+@keyframes logoGlint{
+  0%,65%{transform:translateX(-160%) skewX(-15deg)}
+  100%{transform:translateX(320%) skewX(-15deg)}
+}
+
+@media (prefers-reduced-motion:reduce){
+  nav[aria-label="Main"] .brand::after{animation:none;display:none}
+}
+
+/* dock-style magnification (driven by script.js) */
+@media (hover:hover) and (min-width:921px){
+  nav[aria-label="Main"] .links a{
+    display:inline-block;
+    transform-origin:50% 50%;
+    transition:transform .18s cubic-bezier(.2,.8,.2,1),color .2s,background .2s;
+    will-change:transform
+  }
+  nav[aria-label="Main"] .links a:hover{
+    position:relative;
+    z-index:1
+  }
+}

@@ -430,3 +430,42 @@ document.querySelector("main")?.addEventListener("pointermove",e=>{
   b.onclick=()=>scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
   document.body.appendChild(b);addEventListener("scroll",()=>b.hidden=scrollY<500,{passive:true});
 })();
+
+/* ===== macOS dock-style magnification for navbar links ===== */
+(()=>{
+  const nav=document.querySelector('nav[aria-label="Main"]'),box=document.getElementById("menu-links");
+  if(!nav||!box)return;
+  const items=[...box.querySelectorAll("a")];
+  const MAX=0.32,RANGE=120,PAD=6; // extra scale at cursor, reach in px, gap kept from nav edge
+  const ok=matchMedia("(hover:hover) and (min-width:921px) and (prefers-reduced-motion:no-preference)");
+  let frame=0,x=null;
+  const reset=()=>items.forEach(a=>a.style.transform="");
+  function render(){
+    frame=0;
+    if(x===null||!ok.matches)return reset();
+    const top=items[0].offsetTop;
+    if(items.some(a=>a.offsetTop!==top))return reset(); // links wrapped onto two rows
+    const m=items.map(a=>{
+      const c=a.offsetLeft+a.offsetWidth/2,d=Math.abs(x-c);
+      const t=Math.max(0,1-d/RANGE),s=1+MAX*(Math.cos((1-t)*Math.PI/2)**2);
+      return{c,w:a.offsetWidth,s,e:(s-1)*a.offsetWidth};
+    });
+    let k=0;m.forEach((v,i)=>{if(Math.abs(x-v.c)<Math.abs(x-m[k].c))k=i});
+    const shift=m.map(()=>0);
+    for(let i=k-1,acc=m[k].e/2;i>=0;i--){acc+=m[i].e/2;shift[i]=-acc;acc+=m[i].e/2}
+    for(let i=k+1,acc=m[k].e/2;i<m.length;i++){acc+=m[i].e/2;shift[i]=acc;acc+=m[i].e/2}
+    // keep the spread inside the pill
+    const nb=nav.getBoundingClientRect(),bb=box.getBoundingClientRect(),first=m[0],last=m[m.length-1];
+    const leftEdge=bb.left+first.c-first.w/2+shift[0]-first.e/2,rightEdge=bb.left+last.c+last.w/2+shift[m.length-1]+last.e/2;
+    const brand=nav.querySelector(".brand").getBoundingClientRect();
+    const minL=brand.right+PAD,maxR=nb.right-PAD-14;
+    let fix=0;
+    if(rightEdge>maxR)fix=maxR-rightEdge;
+    if(leftEdge+fix<minL)fix=minL-leftEdge;
+    items.forEach((a,i)=>a.style.transform=`translateX(${(shift[i]+fix).toFixed(1)}px) scale(${m[i].s.toFixed(3)})`);
+  }
+  const queue=()=>{if(!frame)frame=requestAnimationFrame(render)};
+  box.addEventListener("mousemove",e=>{x=e.clientX-box.getBoundingClientRect().left;queue()});
+  box.addEventListener("mouseleave",()=>{x=null;queue()});
+  ok.addEventListener?.("change",()=>{x=null;queue()});
+})();
