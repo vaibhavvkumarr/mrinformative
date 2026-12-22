@@ -1846,3 +1846,15 @@ footer .mark{box-shadow:0 0 0 2px #e9e9ee,0 0 24px rgba(227,16,28,.55);border-ra
 .stats::after,.end::after,blockquote::after{
   background:radial-gradient(240px circle at var(--mx,50%) var(--my,-200px),rgba(255,255,255,.12),transparent 60%),linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 35%)
 }
+
+/* global visit counter */
+.legal{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.visits{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:6px 14px;border-radius:100px;
+  border:1px solid transparent;
+  background:linear-gradient(180deg,#2c2427,#0c0809 50%,#050304 52%,#171012) padding-box,linear-gradient(160deg,rgba(255,255,255,.4),rgba(255,255,255,.05) 40%,rgba(255,77,85,.6)) border-box;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 0 18px rgba(227,16,28,.25);
+  color:#dcd0d1;font-size:.85rem
+}
+.visits b{color:#fff;font-family:var(--display);font-variant-numeric:tabular-nums;text-shadow:0 0 12px rgba(255,77,85,.8)}

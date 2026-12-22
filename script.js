@@ -545,3 +545,26 @@ document.querySelector("main")?.addEventListener("pointermove",e=>{
     });o.observe(b);
   });
 })();
+
+/* ===== global visit counter in the footer (free Abacus counter, no sign-up) ===== */
+(()=>{
+  const legal=document.querySelector("footer .legal");if(!legal)return;
+  const NS="mrinformative-website",KEY="opens";
+  const local=location.protocol==="file:"||/^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(location.hostname);
+  let counted=false;try{counted=sessionStorage.getItem("mi-counted")==="1"}catch{}
+  const hit=!local&&!counted; // count once per visit, not on every page change; never count local testing
+  fetch(`https://abacus.jasoncameron.dev/${hit?"hit":"get"}/${NS}/${KEY}`)
+    .then(r=>{if(!r.ok)throw 0;return r.json()})
+    .then(({value})=>{
+      if(typeof value!=="number")return;
+      if(hit)try{sessionStorage.setItem("mi-counted","1")}catch{}
+      const box=document.createElement("span");box.className="visits";box.title="Total visits to this website";
+      const n=document.createElement("b");box.append("👁 ",n,value===1?" visit worldwide":" visits worldwide");legal.append(box);
+      const fmt=v=>Math.round(v).toLocaleString("en-IN");
+      if(matchMedia("(prefers-reduced-motion: reduce)").matches)return n.textContent=fmt(value);
+      const t0=performance.now();
+      const tick=t=>{const k=Math.min(1,(t-t0)/1400);n.textContent=fmt(value*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(tick)};
+      requestAnimationFrame(tick);
+    })
+    .catch(()=>{}); // if the counter service is down, show nothing
+})();
