@@ -469,3 +469,79 @@ document.querySelector("main")?.addEventListener("pointermove",e=>{
   box.addEventListener("mouseleave",()=>{x=null;queue()});
   ok.addEventListener?.("change",()=>{x=null;queue()});
 })();
+
+/* ===== premium effects: tilt, glare, reveal, count-up, progress, cursor glow ===== */
+(()=>{
+  const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const fine=matchMedia("(hover:hover) and (pointer:fine)").matches;
+  const CARDS=".fact,.vid,.story-card,.tile";
+
+  // scroll progress bar
+  const bar=document.createElement("div");bar.className="progress";bar.setAttribute("aria-hidden","true");document.body.appendChild(bar);
+  const prog=()=>{const h=document.documentElement.scrollHeight-innerHeight;bar.style.setProperty("--p",h>0?Math.min(1,scrollY/h):0)};
+  addEventListener("scroll",prog,{passive:true});addEventListener("resize",prog);prog();
+
+  if(fine&&!still){
+    // soft red light that follows the cursor
+    const glow=document.createElement("div");glow.className="cursor-glow";glow.setAttribute("aria-hidden","true");document.body.appendChild(glow);
+    let gx=0,gy=0,tx=0,ty=0,run=false;
+    const step=()=>{gx+=(tx-gx)*.14;gy+=(ty-gy)*.14;glow.style.setProperty("--cx",gx+"px");glow.style.setProperty("--cy",gy+"px");
+      if(Math.abs(tx-gx)+Math.abs(ty-gy)>.5)requestAnimationFrame(step);else run=false};
+    addEventListener("pointermove",e=>{tx=e.clientX;ty=e.clientY;glow.classList.add("on");if(!run){run=true;requestAnimationFrame(step)}},{passive:true});
+    document.addEventListener("pointerleave",()=>glow.classList.remove("on"));
+
+    // 3D tilt on cards (the light position --mx/--my is already set above)
+    const main=document.querySelector("main");
+    main?.addEventListener("pointermove",e=>{
+      const c=e.target.closest(CARDS);if(!c)return;
+      const r=c.getBoundingClientRect(),px=(e.clientX-r.left)/r.width-.5,py=(e.clientY-r.top)/r.height-.5;
+      c.style.setProperty("--rx",(-py*8).toFixed(2)+"deg");c.style.setProperty("--ry",(px*10).toFixed(2)+"deg");
+    });
+    main?.addEventListener("pointerout",e=>{const c=e.target.closest(CARDS);if(c&&!c.contains(e.relatedTarget)){c.style.removeProperty("--rx");c.style.removeProperty("--ry")}});
+
+    // hero deck tilt + moving glare
+    const deck=document.getElementById("deck"),top=document.getElementById("dcard");
+    if(deck&&top){
+      deck.addEventListener("pointermove",e=>{
+        const r=deck.getBoundingClientRect(),px=(e.clientX-r.left)/r.width,py=(e.clientY-r.top)/r.height;
+        deck.style.setProperty("--rx",((.5-py)*16).toFixed(2)+"deg");deck.style.setProperty("--ry",((px-.5)*18).toFixed(2)+"deg");
+        top.style.setProperty("--gx",px*100+"%");top.style.setProperty("--gy",py*100+"%");
+      });
+      deck.addEventListener("pointerleave",()=>{["--rx","--ry"].forEach(p=>deck.style.removeProperty(p))});
+    }
+  }
+
+  // reveal on scroll, including cards that load later
+  if(still||!("IntersectionObserver" in window))return;
+  const SEL="main h2,main .sub,.lede,.cta,.stats,.tile,.story blockquote,.story .txt,.end,"+CARDS+",.headline,.row,.news-feature,footer .fcol";
+  const io=new IntersectionObserver(es=>es.forEach(en=>{
+    if(!en.isIntersecting)return;
+    const t=en.target;io.unobserve(t);t.classList.add("in");
+    setTimeout(()=>{t.classList.remove("rv","in");t.style.removeProperty("--d")},900+(parseInt(t.style.getPropertyValue("--d"))||0));
+  }),{rootMargin:"0px 0px -8% 0px",threshold:.08});
+  const seen=new WeakSet();
+  const scan=root=>{
+    const list=[...(root.querySelectorAll?root.querySelectorAll(SEL):[])];
+    if(root.matches?.(SEL))list.unshift(root);
+    list.forEach(n=>{
+      if(seen.has(n)||n.closest(".page[hidden]"))return;seen.add(n);
+      const sibs=[...n.parentElement.children].filter(s=>s.matches(SEL));
+      n.style.setProperty("--d",Math.min(sibs.indexOf(n),6)*70+"ms");
+      n.classList.add("rv");io.observe(n);
+    });
+  };
+  scan(document.body);
+  new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>n.nodeType===1&&scan(n)))).observe(document.querySelector("main")||document.body,{childList:true,subtree:true});
+
+  // count-up for the stats row
+  document.querySelectorAll(".stats b").forEach(b=>{
+    const m=b.textContent.trim().match(/^(\d+)(\D*)$/);if(!m||m[1].length===4)return; // skip years like 2016
+    const end=+m[1],suf=m[2];
+    const o=new IntersectionObserver(([en])=>{
+      if(!en.isIntersecting)return;o.disconnect();
+      const t0=performance.now(),D=1600;
+      const tick=t=>{const k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,3);b.textContent=Math.round(end*e)+suf;if(k<1)requestAnimationFrame(tick)};
+      requestAnimationFrame(tick);
+    });o.observe(b);
+  });
+})();
