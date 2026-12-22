@@ -113,8 +113,8 @@ addEventListener("hashchange",route);
 route();
 
 /* ===== FACT IMAGES: paste your Supabase values here ===== */
-const SUPABASE_URL="";   // e.g. https://abcd1234.supabase.co
-const SUPABASE_KEY="";   // publishable (or anon) key. Never the secret key.
+const SUPABASE_URL="https://xhisjdpgrwoldwjeapsl.supabase.co";
+const SUPABASE_KEY="sb_publishable_W2dFWogJu7xFwzY8OiegCg_flUOfF5r";   // publishable key. Never the secret key.
 const BUCKET="facts";
 /* ======================================================== */
 const live=Boolean(SUPABASE_URL&&SUPABASE_KEY);
@@ -458,7 +458,8 @@ document.querySelector("main")?.addEventListener("pointermove",e=>{
     const nb=nav.getBoundingClientRect(),bb=box.getBoundingClientRect(),first=m[0],last=m[m.length-1];
     const leftEdge=bb.left+first.c-first.w/2+shift[0]-first.e/2,rightEdge=bb.left+last.c+last.w/2+shift[m.length-1]+last.e/2;
     const brand=nav.querySelector(".brand").getBoundingClientRect();
-    const minL=brand.right+PAD,maxR=nb.right-PAD-14;
+    const next=box.nextElementSibling; // account button sits after the links
+    const minL=brand.right+PAD,maxR=(next?next.getBoundingClientRect().left:nb.right-14)-PAD;
     let fix=0;
     if(rightEdge>maxR)fix=maxR-rightEdge;
     if(leftEdge+fix<minL)fix=minL-leftEdge;
@@ -567,4 +568,152 @@ document.querySelector("main")?.addEventListener("pointermove",e=>{
       requestAnimationFrame(tick);
     })
     .catch(()=>{}); // if the counter service is down, show nothing
+})();
+
+/* ===== ACCOUNTS: sign up, log in, log out (Supabase Auth, uses SUPABASE_URL and SUPABASE_KEY above) ===== */
+(()=>{
+  const nav=document.querySelector('nav[aria-label="Main"]'),links=document.getElementById("menu-links");
+  if(!nav||!links)return;
+  const mk=(t,cls,text)=>{const n=document.createElement(t);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
+  const nameOf=u=>u.user_metadata?.username||u.email?.split("@")[0]||"friend";
+
+  // navbar button, right after "Jobs"
+  const btn=mk("button","acct");btn.type="button";btn.setAttribute("aria-haspopup","dialog");
+  links.after(btn);
+
+  // welcome bar under the navbar
+  const bar=mk("section","welcome");bar.hidden=true;bar.setAttribute("aria-label","Your account");
+  nav.after(bar);
+
+  // log in / sign up popup
+  const dlg=mk("dialog","auth");dlg.setAttribute("aria-labelledby","auth-title");
+  dlg.innerHTML=`<button type="button" class="auth-x" aria-label="Close">&times;</button>
+  <div class="auth-view" data-view="out">
+    <span class="auth-badge" aria-hidden="true"><i class="fas fa-user"></i></span>
+    <h2 id="auth-title" class="auth-title">Join Mr Informative</h2>
+    <p class="auth-sub">Log in or create a free account.</p>
+    <div class="auth-tabs" role="tablist">
+      <button type="button" role="tab" data-tab="login">Log in</button>
+      <button type="button" role="tab" data-tab="signup">Sign up</button>
+      <span class="auth-slider" aria-hidden="true"></span>
+    </div>
+    <form class="auth-form" novalidate>
+      <label data-only="signup"><span>Username</span><input name="username" autocomplete="nickname" maxlength="20" placeholder="e.g. space_fan"></label>
+      <label><span>Email</span><input name="email" type="email" autocomplete="email" placeholder="you@example.com"></label>
+      <label><span>Password</span><input name="password" type="password" minlength="6" placeholder="At least 6 characters"></label>
+      <p class="auth-msg" role="status" aria-live="polite"></p>
+      <button class="auth-go" type="submit">Log in</button>
+    </form>
+  </div>
+  <div class="auth-view" data-view="in" hidden>
+    <span class="auth-ava" aria-hidden="true"></span>
+    <h2 class="auth-name"></h2>
+    <p class="auth-mail"></p>
+    <button type="button" class="auth-go auth-out">Log out</button>
+  </div>`;
+  document.body.append(dlg);
+  const $=s=>dlg.querySelector(s),form=$(".auth-form"),msg=$(".auth-msg"),go=$(".auth-go");
+  let mode="login",user=null;
+
+  const say=(t,bad)=>{msg.textContent=t||"";msg.classList.toggle("bad",!!bad)};
+  function setTab(m){
+    mode=m;
+    dlg.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===m));
+    $(".auth-tabs").dataset.on=m;
+    form.querySelector("[data-only=signup]").hidden=m!=="signup";
+    form.password.autocomplete=m==="signup"?"new-password":"current-password";
+    go.textContent=m==="signup"?"Create account":"Log in";
+    say("");
+  }
+  dlg.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+  setTab("login");
+
+  // Supabase client, loaded only when the keys are filled in
+  let client=null;
+  const ready=!live?Promise.resolve(null):import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm")
+    .then(m=>{client=m.createClient(SUPABASE_URL,SUPABASE_KEY);client.auth.onAuthStateChange((_e,s)=>show(s?.user||null));return client})
+    .catch(()=>null);
+
+  function greeting(){const h=new Date().getHours();return h<5?"Up late":h<12?"Good morning":h<17?"Good afternoon":"Good evening"}
+  function show(u){
+    user=u;
+    btn.replaceChildren();
+    btn.classList.toggle("in",!!u);
+    if(u){
+      const n=nameOf(u);
+      btn.setAttribute("aria-label","Your account, "+n);btn.title=n;
+      btn.append(mk("span","acct-ava",n[0].toUpperCase()));
+      const ava=mk("span","w-ava",n[0].toUpperCase()),txt=mk("span","w-txt"),out=mk("button","w-out");
+      ava.setAttribute("aria-hidden","true");
+      txt.append(mk("small",null,greeting()+","),mk("strong",null,n));
+      out.type="button";out.append(mk("span",null,"Log out"));out.onclick=logout;
+      bar.replaceChildren(mk("span","w-dot"),ava,txt,out);
+      bar.hidden=false;
+    }else{
+      btn.setAttribute("aria-label","Log in or sign up");btn.title="Log in / Sign up";
+      const i=mk("i","fas fa-user");i.setAttribute("aria-hidden","true");btn.append(i);
+      bar.hidden=true;bar.replaceChildren();
+    }
+    if(dlg.open)view();
+  }
+  function view(){
+    $('[data-view="out"]').hidden=!!user;$('[data-view="in"]').hidden=!user;
+    if(user){const n=nameOf(user);$(".auth-ava").textContent=n[0].toUpperCase();$(".auth-name").textContent=n;$(".auth-mail").textContent=user.email||""}
+  }
+
+  // show the saved session straight away, before the library finishes loading
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const k=localStorage.key(i);
+      if(/^sb-.+-auth-token$/.test(k)){const s=JSON.parse(localStorage.getItem(k));if(s?.user)show(s.user);break}
+    }
+  }catch{}
+  if(!user)show(null);
+
+  btn.onclick=()=>{view();say("");dlg.showModal();if(!user)(mode==="signup"?form.username:form.email).focus()};
+  $(".auth-x").onclick=()=>dlg.close();
+  dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close()}); // click outside to close
+  $(".auth-out").onclick=logout;
+
+  async function logout(){
+    const c=await ready;
+    if(c)await c.auth.signOut().catch(()=>{});
+    show(null);dlg.close();
+  }
+  function friendly(err){
+    const m=String(err?.message||err||"");
+    if(/invalid login/i.test(m))return"Wrong email or password.";
+    if(/not confirmed/i.test(m))return"Please confirm your email first. Check your inbox.";
+    if(/already registered/i.test(m))return"This email already has an account. Log in instead.";
+    if(/rate limit|too many/i.test(m))return"Too many tries. Please wait a minute and try again.";
+    if(/fetch|network/i.test(m))return"Couldn't connect. Check your internet and try again.";
+    return m||"Something went wrong. Please try again.";
+  }
+
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const email=form.email.value.trim(),pw=form.password.value,un=form.username.value.trim();
+    if(mode==="signup"&&!/^[A-Za-z0-9_.]{3,20}$/.test(un))return say("Username: 3–20 letters, numbers, _ or .",1);
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return say("Enter a valid email address.",1);
+    if(pw.length<6)return say("Password needs at least 6 characters.",1);
+    go.disabled=true;say(mode==="signup"?"Creating your account…":"Logging in…");
+    try{
+      const c=await ready;
+      if(!c)throw new Error(live?"Couldn't load the login service. Check your internet.":"Accounts aren't switched on yet. Add "+(!SUPABASE_URL&&!SUPABASE_KEY?"SUPABASE_URL and SUPABASE_KEY":!SUPABASE_URL?"SUPABASE_URL":"SUPABASE_KEY")+" in script.js.");
+      if(mode==="signup"){
+        const options={data:{username:un}};
+        if(/^https?:$/.test(location.protocol))options.emailRedirectTo=location.href.split("#")[0];
+        const {data,error}=await c.auth.signUp({email,password:pw,options});
+        if(error)throw error;
+        if(data.user&&data.user.identities?.length===0)throw new Error("already registered");
+        if(data.session){show(data.user);dlg.close()}
+        else{form.reset();setTab("login");say("Almost done! We sent a confirmation link to "+email+". Open it, then log in.")}
+      }else{
+        const {data,error}=await c.auth.signInWithPassword({email,password:pw});
+        if(error)throw error;
+        show(data.user);form.reset();dlg.close();
+      }
+    }catch(err){say(friendly(err),1)}
+    finally{go.disabled=false}
+  };
 })();
