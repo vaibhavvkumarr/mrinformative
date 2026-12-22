@@ -97,9 +97,9 @@ document.querySelector(".menu").onclick=e=>setMenu(e.currentTarget.getAttribute(
 document.getElementById("menu-links").addEventListener("click",e=>{if(e.target.closest("a"))setMenu(false)});
 addEventListener("keydown",e=>{if(e.key==="Escape")setMenu(false)});
 function route(){
-  const names=["home","facts","videos","exclusive","purchase","development","jobs","news"],h=location.hash.slice(1);
+  const names=["home","facts","videos","exclusive","purchase","development","jobs","news","explore"],h=location.hash.slice(1);
   const file=location.pathname.split("/").pop()||"index.html";
-  const pageByFile={"index.html":"home","facts.html":"facts","videos.html":"videos","news.html":"news","exclusive.html":"exclusive","books.html":"purchase","apps.html":"development","jobs.html":"jobs"};
+  const pageByFile={"index.html":"home","facts.html":"facts","videos.html":"videos","news.html":"news","exclusive.html":"exclusive","books.html":"purchase","apps.html":"development","jobs.html":"jobs","explore.html":"explore"};
   const n=h.startsWith("fact-")?"facts":pageByFile[file]||"home";
   document.querySelectorAll(".page").forEach(p=>p.hidden=p.dataset.page!==n);
   document.querySelectorAll(".links a").forEach(a=>a.getAttribute("href")===file?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
@@ -113,8 +113,8 @@ addEventListener("hashchange",route);
 route();
 
 /* ===== FACT IMAGES: paste your Supabase values here ===== */
-const SUPABASE_URL="";   // e.g. https://abcd1234.supabase.co
-const SUPABASE_KEY="";   // publishable (or anon) key. Never the secret key.
+const SUPABASE_URL="https://xhisjdpgrwoldwjeapsl.supabase.co";
+const SUPABASE_KEY="sb_publishable_W2dFWogJu7xFwzY8OiegCg_flUOfF5r";   // publishable key. Never the secret key.
 const BUCKET="facts";
 /* ======================================================== */
 const live=Boolean(SUPABASE_URL&&SUPABASE_KEY);
@@ -126,6 +126,8 @@ function api(path,body){
   return fetch(SUPABASE_URL+path,{method:body?"POST":"GET",headers,body:body&&JSON.stringify(body)})
     .then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
 }
+// rows from Supabase, or none if it is off or unreachable (the entries written in this file always show)
+async function fromCloud(load){if(!live)return[];try{return await load()}catch{return[]}}
 async function liveFacts(){
   const files=[];
   for(let offset=0;;offset+=100){
@@ -136,7 +138,7 @@ async function liveFacts(){
   (await api("/rest/v1/fact_likes?select=image,likes")).forEach(r=>likes[r.image]=r.likes);
   return files.filter(f=>/\.(png|jpe?g|webp|gif)$/i.test(f.name)).map(f=>({
     file:f.name,title:f.name.replace(/\.\w+$/,"").replace(/[-_]+/g," "),
-    src:SUPABASE_URL+"/storage/v1/object/public/"+BUCKET+"/"+encodeURIComponent(f.name),likes:likes[f.name]||0}));
+    src:SUPABASE_URL+"/storage/v1/object/public/"+BUCKET+"/"+encodeURIComponent(f.name),likes:likes[f.name]||0,live:true}));
 }
 function sampleFacts(){
   // Add each Cloudinary URL to that fact's image field; duplicate an entry to add a card.
@@ -181,12 +183,12 @@ function card(f){
   const acts=el("div","acts"),note=el("div","note");note.setAttribute("aria-live","polite");
   const like=el("button"),sh=el("button","","↗ Share"),down=el("button","","↓ Download");
   [like,sh,down].forEach(b=>b.type="button");
-  const key="liked:"+f.file;let liked=store.get(key)==="1",count=f.likes+(liked&&!live?1:0);
+  const key="liked:"+f.file;let liked=store.get(key)==="1",count=f.likes+(liked&&!f.live?1:0);
   const paint=()=>{like.textContent=(liked?"♥ ":"♡ ")+count;like.setAttribute("aria-pressed",liked);like.setAttribute("aria-label","Like, "+count+" so far")};
   paint();
   like.onclick=async()=>{
     if(liked)return;liked=true;count++;paint();
-    try{if(live)count=await api("/rest/v1/rpc/like_fact",{img:f.file});store.set(key);paint()}
+    try{if(f.live)count=await api("/rest/v1/rpc/like_fact",{img:f.file});store.set(key);paint()}
     catch{liked=false;count--;paint();note.textContent="Couldn't save your like. Try again."}
   };
   sh.onclick=()=>share(f,id,note);down.onclick=()=>download(f,note);
@@ -196,7 +198,7 @@ function card(f){
   const grid=document.getElementById("facts-grid"),stat=document.getElementById("fstat");
   if(!grid||!stat)return;
   try{
-    const list=live?await liveFacts():sampleFacts();
+    const list=[...sampleFacts(),...await fromCloud(liveFacts)];
     grid.append(...list.map(card));
     showFact();
   }catch{grid.replaceChildren()}
@@ -229,7 +231,6 @@ function videoCard(v){
   if(v.title){const t=document.createElement("span");t.textContent=v.title;a.append(t)}
   return a;
 }
-for(const [id,dir] of [["sprev",-1],["snext",1]]){const b=document.getElementById(id);if(b)b.onclick=()=>{const r=document.getElementById("shorts-row");r?.scrollBy({left:dir*r.clientWidth*.8,behavior:"smooth"})}}
 {
   const row=document.getElementById("shorts-row");let timer=0,direction=1;
   row?.addEventListener("mouseenter",()=>{
@@ -339,7 +340,8 @@ function bookCard(v){
       {title:"Black Magic",about:"Rituals, symbols and forbidden traditions. Uncover the shadowy side of the occult, if you dare to read on. Think twice before performing it.",cover:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1777653058/2_1_slex16.png",pdf:"",payment_link:"https://rzp.io/rzp/blackmagicmrinformative",sample:true},
       {title:"Kamasutra (ENG)",about:"Written over 1,500 years ago, still the world's most famous guide to love. Rediscover the Kamasutra, the art of intimacy, connection and living well.",cover:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1777653053/3_1_m9uoa5.png",pdf:"",payment_link:"https://rzp.io/rzp/kamasutrabymrinformative",sample:true}
     ];
-    const list=live?await api("/rest/v1/books?select=*&order=created_at.desc"):sampleBooks;
+    const cloud=await fromCloud(()=>api("/rest/v1/books?select=*&order=created_at.desc"));
+    const list=[...sampleBooks,...cloud.filter(b=>!sampleBooks.some(s=>s.title===b.title))];
     grid.append(...list.map(bookCard));
   }catch{grid.replaceChildren();}
 })();
@@ -372,9 +374,10 @@ async function listing(name,table,samples,toCard,ready,empty,subtitle){
   const grid=document.getElementById(name+"-grid"),stat=document.getElementById(name+"-stat");
   if(!grid||!stat)return;
   try{
-    const list=live?await api("/rest/v1/"+table+"?select=*&order=created_at.desc"):samples();
+    const own=samples(),cloud=await fromCloud(()=>api("/rest/v1/"+table+"?select=*&order=created_at.desc"));
+    const list=[...own,...cloud.filter(r=>!own.some(o=>o.title===r.title))];
     grid.append(...list.map(toCard));
-    stat.textContent=subtitle||(!live?"Sample entries. Yours will appear here once your cloud is connected.":list.length?ready:empty);
+    stat.textContent=subtitle||(list.length?ready:empty);
   }catch{stat.textContent="This list couldn't load. Refresh the page to try again."}
 }
 if(document.getElementById("development-grid"))listing("development","apps",
@@ -458,7 +461,8 @@ document.querySelector("main")?.addEventListener("pointermove",e=>{
     const nb=nav.getBoundingClientRect(),bb=box.getBoundingClientRect(),first=m[0],last=m[m.length-1];
     const leftEdge=bb.left+first.c-first.w/2+shift[0]-first.e/2,rightEdge=bb.left+last.c+last.w/2+shift[m.length-1]+last.e/2;
     const brand=nav.querySelector(".brand").getBoundingClientRect();
-    const minL=brand.right+PAD,maxR=nb.right-PAD-14;
+    const next=box.nextElementSibling; // account button sits after the links
+    const minL=brand.right+PAD,maxR=(next?next.getBoundingClientRect().left:nb.right-14)-PAD;
     let fix=0;
     if(rightEdge>maxR)fix=maxR-rightEdge;
     if(leftEdge+fix<minL)fix=minL-leftEdge;
@@ -567,4 +571,425 @@ document.querySelector("main")?.addEventListener("pointermove",e=>{
       requestAnimationFrame(tick);
     })
     .catch(()=>{}); // if the counter service is down, show nothing
+})();
+
+/* ===== ACCOUNTS: sign up, log in, log out (Supabase Auth, uses SUPABASE_URL and SUPABASE_KEY above) ===== */
+(()=>{
+  const nav=document.querySelector('nav[aria-label="Main"]'),links=document.getElementById("menu-links");
+  if(!nav||!links)return;
+  const mk=(t,cls,text)=>{const n=document.createElement(t);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
+  const nameOf=u=>u.user_metadata?.username||u.email?.split("@")[0]||"friend";
+
+  // navbar button, right after "Jobs"
+  const btn=mk("button","acct");btn.type="button";btn.setAttribute("aria-haspopup","dialog");
+  links.after(btn);
+
+  // welcome bar under the navbar
+  const bar=mk("section","welcome");bar.hidden=true;bar.setAttribute("aria-label","Welcome");
+
+  nav.after(bar);
+
+  // log in / sign up popup
+  const dlg=mk("dialog","auth");dlg.setAttribute("aria-labelledby","auth-title");
+  dlg.innerHTML=`<button type="button" class="auth-x" aria-label="Close">&times;</button>
+  <div class="auth-view" data-view="out">
+    <span class="auth-badge" aria-hidden="true"><i class="fas fa-user"></i></span>
+    <h2 id="auth-title" class="auth-title">Join Mr Informative</h2>
+    <p class="auth-sub">Log in or create a free account.</p>
+    <div class="auth-tabs" role="tablist">
+      <button type="button" role="tab" data-tab="login">Log in</button>
+      <button type="button" role="tab" data-tab="signup">Sign up</button>
+      <span class="auth-slider" aria-hidden="true"></span>
+    </div>
+    <form class="auth-form" novalidate>
+      <label data-only="signup"><span>Username</span><input name="username" autocomplete="nickname" maxlength="20" placeholder="e.g. space_fan"></label>
+      <label><span>Email</span><input name="email" type="email" autocomplete="email" placeholder="you@example.com"></label>
+      <label><span>Password</span><input name="password" type="password" minlength="6" placeholder="At least 6 characters"></label>
+      <p class="auth-msg" role="status" aria-live="polite"></p>
+      <button class="auth-go" type="submit">Log in</button>
+    </form>
+  </div>
+  <div class="auth-view" data-view="in" hidden>
+    <span class="auth-ava" aria-hidden="true"></span>
+    <h2 class="auth-name"></h2>
+    <p class="auth-mail"></p>
+    <button type="button" class="auth-go auth-out">Log out</button>
+  </div>`;
+  document.body.append(dlg);
+  const $=s=>dlg.querySelector(s),form=$(".auth-form"),msg=$(".auth-msg"),go=$(".auth-go");
+  let mode="login",user=null;
+
+  const say=(t,bad)=>{msg.textContent=t||"";msg.classList.toggle("bad",!!bad)};
+  function setTab(m){
+    mode=m;
+    dlg.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===m));
+    $(".auth-tabs").dataset.on=m;
+    form.querySelector("[data-only=signup]").hidden=m!=="signup";
+    form.password.autocomplete=m==="signup"?"new-password":"current-password";
+    go.textContent=m==="signup"?"Create account":"Log in";
+    say("");
+  }
+  dlg.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+  setTab("login");
+
+  // Supabase client, loaded only when the keys are filled in
+  let client=null;
+  const ready=!live?Promise.resolve(null):import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm")
+    .then(m=>{client=m.createClient(SUPABASE_URL,SUPABASE_KEY);client.auth.onAuthStateChange((_e,s)=>show(s?.user||null));return client})
+    .catch(()=>null);
+
+  // welcome bar: shown for 4 s once per login (not on every page), then fades away
+  const SEEN="mi-welcomed",SHOW_MS=4000,OUT_MS=750,calm=matchMedia("(prefers-reduced-motion: reduce)");
+  let shownFor=null,byeTimer=0,left=0,started=0;
+  function leave(){
+    started=0;
+    if(calm.matches){bar.hidden=true;return}
+    bar.classList.add("bye");
+    byeTimer=setTimeout(()=>{bar.hidden=true;bar.classList.remove("bye")},OUT_MS);
+  }
+  function run(){started=Date.now();clearTimeout(byeTimer);byeTimer=setTimeout(leave,left)}
+  function hold(){if(!started)return;clearTimeout(byeTimer);left=Math.max(0,left-(Date.now()-started));started=0}
+  // pause while hovered or focused (the countdown line pauses with it in CSS)
+  bar.addEventListener("mouseenter",hold);bar.addEventListener("focusin",hold);
+  const resume=()=>{if(!bar.hidden&&!bar.classList.contains("bye")&&!started&&!bar.matches(":hover,:focus-within"))run()};
+  bar.addEventListener("mouseleave",resume);bar.addEventListener("focusout",()=>setTimeout(resume));
+  // keep the bar just under the navbar wherever the page is scrolled
+  const place=()=>{if(!bar.hidden)bar.style.setProperty("--wtop",Math.round(nav.getBoundingClientRect().bottom+10)+"px")};
+  addEventListener("scroll",place,{passive:true});addEventListener("resize",place);
+  function welcome(u,n){
+    const id=u.id||u.email;
+    let seen=false;try{seen=sessionStorage.getItem(SEEN)===id}catch{}
+    if(seen||shownFor===id)return;
+    shownFor=id;try{sessionStorage.setItem(SEEN,id)}catch{}
+    const ava=mk("span","w-ava",n[0].toUpperCase()),txt=mk("span","w-txt"),out=mk("button","w-out"),time=mk("span","w-time");
+    ava.setAttribute("aria-hidden","true");time.setAttribute("aria-hidden","true");
+    txt.append(mk("small",null,greeting()+","),mk("strong",null,n));
+    out.type="button";out.append(mk("span",null,"Log out"));out.onclick=logout;
+    bar.replaceChildren(mk("span","w-dot"),ava,txt,out,time);
+    bar.classList.remove("bye");bar.hidden=false;place();
+    left=SHOW_MS;run();
+  }
+  // let other parts of the page (Explore) know who is signed in
+  const subs=new Set();
+  window.miAuth={ready,get user(){return user},onChange(f){subs.add(f)},open(m){setTab(m||"signup");btn.onclick()}};
+  function greeting(){const h=new Date().getHours();return h<5?"Up late":h<12?"Good morning":h<17?"Good afternoon":"Good evening"}
+  function show(u){
+    user=u;
+    btn.replaceChildren();
+    btn.classList.toggle("in",!!u);
+    if(u){
+      const n=nameOf(u);
+      btn.setAttribute("aria-label","Your account, "+n);btn.title=n;
+      btn.append(mk("span","acct-ava",n[0].toUpperCase()));
+      welcome(u,n);
+    }else{
+      btn.setAttribute("aria-label","Log in or sign up");btn.title="Log in / Sign up";
+      const i=mk("i","fas fa-user");i.setAttribute("aria-hidden","true");btn.append(i);
+      clearTimeout(byeTimer);started=0;bar.hidden=true;bar.classList.remove("bye");bar.replaceChildren();shownFor=null;
+      try{sessionStorage.removeItem(SEEN)}catch{}
+    }
+    if(dlg.open)view();
+    subs.forEach(f=>{try{f(u)}catch{}});
+  }
+  function view(){
+    $('[data-view="out"]').hidden=!!user;$('[data-view="in"]').hidden=!user;
+    if(user){const n=nameOf(user);$(".auth-ava").textContent=n[0].toUpperCase();$(".auth-name").textContent=n;$(".auth-mail").textContent=user.email||""}
+  }
+
+  // show the saved session straight away, before the library finishes loading
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const k=localStorage.key(i);
+      if(/^sb-.+-auth-token$/.test(k)){const s=JSON.parse(localStorage.getItem(k));if(s?.user)show(s.user);break}
+    }
+  }catch{}
+  if(!user)show(null);
+
+  btn.onclick=()=>{view();say("");dlg.showModal();if(!user)(mode==="signup"?form.username:form.email).focus()};
+  $(".auth-x").onclick=()=>dlg.close();
+  dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close()}); // click outside to close
+  $(".auth-out").onclick=logout;
+
+  async function logout(){
+    const c=await ready;
+    if(c)await c.auth.signOut().catch(()=>{});
+    show(null);dlg.close();
+  }
+  function friendly(err){
+    const m=String(err?.message||err||"");
+    if(/invalid login/i.test(m))return"Wrong email or password.";
+    if(/not confirmed/i.test(m))return"Please confirm your email first. Check your inbox.";
+    if(/already registered/i.test(m))return"This email already has an account. Log in instead.";
+    if(/rate limit|too many/i.test(m))return"Too many tries. Please wait a minute and try again.";
+    if(/fetch|network/i.test(m))return"Couldn't connect. Check your internet and try again.";
+    return m||"Something went wrong. Please try again.";
+  }
+
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const email=form.email.value.trim(),pw=form.password.value,un=form.username.value.trim();
+    if(mode==="signup"&&!/^[A-Za-z0-9_.]{3,20}$/.test(un))return say("Username: 3–20 letters, numbers, _ or .",1);
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return say("Enter a valid email address.",1);
+    if(pw.length<6)return say("Password needs at least 6 characters.",1);
+    go.disabled=true;say(mode==="signup"?"Creating your account…":"Logging in…");
+    try{
+      const c=await ready;
+      if(!c)throw new Error(live?"Couldn't load the login service. Check your internet.":"Accounts aren't switched on yet. Add "+(!SUPABASE_URL&&!SUPABASE_KEY?"SUPABASE_URL and SUPABASE_KEY":!SUPABASE_URL?"SUPABASE_URL":"SUPABASE_KEY")+" in script.js.");
+      if(mode==="signup"){
+        const options={data:{username:un}};
+        if(/^https?:$/.test(location.protocol))options.emailRedirectTo=location.href.split("#")[0];
+        const {data,error}=await c.auth.signUp({email,password:pw,options});
+        if(error)throw error;
+        if(data.user&&data.user.identities?.length===0)throw new Error("already registered");
+        if(data.session){show(data.user);dlg.close()}
+        else{form.reset();setTab("login");say("Almost done! We sent a confirmation link to "+email+". Open it, then log in.")}
+      }else{
+        const {data,error}=await c.auth.signInWithPassword({email,password:pw});
+        if(error)throw error;
+        show(data.user);form.reset();dlg.close();
+      }
+    }catch(err){say(friendly(err),1)}
+    finally{go.disabled=false}
+  };
+})();
+
+/* ===== LOGO STORY: paste image links here to show them like an Instagram story ===== */
+const STORY_IMAGES=[
+  "https://picsum.photos/seed/mrinformative1/1080/1920",   // TEST image: replace with your own link
+  "https://picsum.photos/seed/mrinformative2/1600/900",    // TEST image: replace or delete this line
+  // e.g. https://xhisjdpgrwoldwjeapsl.supabase.co/storage/v1/object/public/covers/story.jpg
+];
+const STORY_SECONDS=5;   // how long each image stays
+/* ================================================================================== */
+(()=>{
+  const list=STORY_IMAGES.map(s=>String(s||"").trim()).filter(Boolean);
+  const brand=document.querySelector('nav[aria-label="Main"] .brand');
+  if(!brand||!list.length)return;
+  const mk=(t,cls)=>{const n=document.createElement(t);if(cls)n.className=cls;return n};
+  const KEY="mi-story-seen",SIG=list.join("|"),MS=Math.max(1,STORY_SECONDS)*1000;
+  const seen=()=>{try{return localStorage.getItem(KEY)===SIG}catch{return false}};
+  brand.classList.add("has-story");brand.classList.toggle("seen",seen());
+  brand.setAttribute("aria-label","View Mr Informative story");brand.setAttribute("aria-haspopup","dialog");
+  new Image().src=list[0]; // preload
+
+  // viewer
+  const dlg=mk("dialog","sv");dlg.setAttribute("aria-label","Story");
+  const frame=mk("div","sv-frame"),bg=mk("img","sv-bg"),img=mk("img","sv-img"),bars=mk("div","sv-bars"),head=mk("div","sv-head");
+  const ava=mk("img","sv-ava"),name=mk("strong","sv-name"),x=mk("button","sv-x"),spin=mk("span","sv-spin");
+  bg.alt="";bg.setAttribute("aria-hidden","true");img.alt="Story image";
+  ava.src=brand.querySelector("img")?.src||"";ava.alt="";
+  name.textContent="mr.informative";
+  x.type="button";x.setAttribute("aria-label","Close story");x.textContent="×";
+  const fills=list.map(()=>{const b=mk("span"),f=mk("i");b.append(f);bars.append(b);return f});
+  head.append(ava,name,x);
+  frame.tabIndex=-1;frame.autofocus=true; // focus the story itself on open, not the close button
+  frame.append(bg,img,spin,bars,head);dlg.append(frame);document.body.append(dlg);
+
+  let at=0,timer=0,left=MS,started=0,downAt=0;
+  function fill(f,state){f.className=state;if(state==="on"){f.style.animation="none";f.offsetWidth;f.style.animation=""}}
+  function run(){started=Date.now();clearTimeout(timer);timer=setTimeout(()=>go(at+1),left);frame.classList.remove("held")}
+  function hold(){if(started){clearTimeout(timer);left=Math.max(0,left-(Date.now()-started));started=0}frame.classList.add("held")}
+  function go(i){
+    if(i>=list.length)return dlg.close();
+    at=Math.max(0,i);clearTimeout(timer);started=0;left=MS;
+    fills.forEach((f,j)=>fill(f,j<at?"done":j===at?"wait":""));
+    frame.classList.add("loading");frame.classList.remove("held");
+    const src=list[at];
+    img.onload=()=>{if(list[at]!==src)return;frame.classList.remove("loading");fill(fills[at],"on");run()};
+    img.onerror=()=>{if(list[at]===src)go(at+1)}; // broken link: skip it
+    bg.src=src;img.src=src;
+    if(list[at+1])new Image().src=list[at+1];
+  }
+  function open(){dlg.style.setProperty("--sv-dur",MS+"ms");dlg.showModal();go(0)}
+  dlg.addEventListener("close",()=>{
+    clearTimeout(timer);started=0;img.removeAttribute("src");bg.removeAttribute("src");
+    try{localStorage.setItem(KEY,SIG)}catch{}
+    brand.classList.add("seen");brand.focus({preventScroll:true});
+  });
+
+  brand.addEventListener("click",e=>{e.preventDefault();open()});
+  x.addEventListener("click",()=>dlg.close());
+  // tap right = next, tap left = back, press and hold = pause
+  frame.addEventListener("pointerdown",e=>{if(e.target.closest(".sv-x"))return;downAt=Date.now();hold()});
+  frame.addEventListener("pointerup",e=>{
+    if(!downAt||e.target.closest(".sv-x"))return;
+    const quick=Date.now()-downAt<250;downAt=0;
+    if(frame.classList.contains("loading"))return;
+    if(!quick)return run();
+    const r=frame.getBoundingClientRect();
+    go(e.clientX<r.left+r.width/3?at-1:at+1);
+  });
+  frame.addEventListener("pointercancel",()=>{downAt=0;if(!frame.classList.contains("loading"))run()});
+  dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close()}); // click the dark area to close
+  dlg.addEventListener("keydown",e=>{if(e.key==="ArrowRight")go(at+1);else if(e.key==="ArrowLeft")go(at-1)});
+  document.addEventListener("visibilitychange",()=>{if(!dlg.open||frame.classList.contains("loading"))return;document.hidden?hold():run()});
+})();
+
+/* ===== SHORTS ROW: side arrows, edge fade and page dots instead of a scrollbar ===== */
+(()=>{
+  const row=document.getElementById("shorts-row");if(!row)return;
+  const smooth=()=>matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth";
+  const wrap=document.createElement("div");wrap.className="shorts-wrap at-start";
+  row.before(wrap);wrap.append(row);
+  const arrow=(dir,label)=>{
+    const b=document.createElement("button");b.type="button";b.className="sh-arrow "+(dir<0?"prev":"next");b.setAttribute("aria-label",label);
+    b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(dir<0?"M15 5l-7 7 7 7":"M9 5l7 7-7 7")+'"/></svg>';
+    b.onclick=()=>row.scrollBy({left:dir*row.clientWidth*.8,behavior:smooth()});
+    return b;
+  };
+  wrap.append(arrow(-1,"Previous Shorts"),arrow(1,"Next Shorts"));
+  const dots=document.createElement("div");dots.className="sh-dots";wrap.after(dots);
+  let pages=0,frame=0;
+  function update(){
+    frame=0;
+    const max=row.scrollWidth-row.clientWidth;
+    wrap.classList.toggle("at-start",row.scrollLeft<=4);
+    wrap.classList.toggle("at-end",max<=4||row.scrollLeft>=max-4);
+    const n=max>4?Math.ceil(row.scrollWidth/row.clientWidth-.05):0;
+    if(n!==pages){
+      pages=n;
+      dots.replaceChildren(...Array.from({length:n},(_,i)=>{
+        const d=document.createElement("button");d.type="button";d.setAttribute("aria-label","Shorts, part "+(i+1)+" of "+n);
+        d.onclick=()=>row.scrollTo({left:n>1?i/(n-1)*(row.scrollWidth-row.clientWidth):0,behavior:smooth()});
+        return d;
+      }));
+    }
+    const on=pages>1?Math.round(row.scrollLeft/max*(pages-1)):0;
+    [...dots.children].forEach((d,i)=>d.toggleAttribute("aria-current",i===on));
+  }
+  const queue=()=>{if(!frame)frame=requestAnimationFrame(update)};
+  row.addEventListener("scroll",queue,{passive:true});
+  addEventListener("resize",queue);
+  new MutationObserver(queue).observe(row,{childList:true});
+  update();
+})();
+
+/* ===== EXPLORE: community posts (tables come from explore.sql) ===== */
+(()=>{
+  const feed=document.getElementById("feed"),composer=document.getElementById("composer");
+  if(!feed||!composer)return;
+  const stat=document.getElementById("feed-stat"),more=document.getElementById("feed-more"),auth=window.miAuth;
+  const MAX=280,PAGE=20,COLS="id,user_id,username,body,likes,created_at";
+  const mk=(t,cls,text)=>{const n=document.createElement(t);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
+  const nameOf=u=>u?.user_metadata?.username||u?.email?.split("@")[0]||"you";
+  const hue=s=>[...String(s)].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,7);
+  const busy=b=>feed.setAttribute("aria-busy",b);
+  if(!auth||!live){stat.textContent="The community feed isn't switched on yet.";busy(false);return}
+  let client=null,me=null,oldest=null,loading=false;const liked=new Set();
+
+  function ago(iso){
+    const d=new Date(iso),s=(Date.now()-d)/1000;
+    if(s<45)return"now";if(s<3600)return Math.round(s/60)+"m";if(s<86400)return Math.round(s/3600)+"h";if(s<604800)return Math.round(s/86400)+"d";
+    return d.toLocaleDateString("en-IN",{day:"numeric",month:"short",...(d.getFullYear()!==new Date().getFullYear()&&{year:"numeric"})});
+  }
+  function avatar(name){const a=mk("span","xp-ava",(name||"?")[0].toUpperCase());a.style.setProperty("--h",hue(name));a.setAttribute("aria-hidden","true");return a}
+  function friendly(err){
+    const m=String(err?.message||err||"");
+    if(/wait a few seconds/i.test(m))return"Please wait a few seconds before posting again.";
+    if(/row-level security|JWT|sign in/i.test(m))return"Please log in again to post.";
+    if(/check constraint|char_length/i.test(m))return"Posts can be 1 to "+MAX+" characters.";
+    if(/fetch|network/i.test(m))return"Couldn't connect. Check your internet and try again.";
+    return"Something went wrong. Please try again.";
+  }
+  const missingTable=e=>/PGRST205|42P01|does not exist|schema cache/i.test((e?.code||"")+" "+(e?.message||""));
+
+  /* composer */
+  function renderComposer(){
+    composer.replaceChildren();
+    if(!me){
+      const box=mk("div","xp-join"),txt=mk("div","xp-join-txt"),acts=mk("div","xp-join-acts");
+      txt.append(mk("strong",null,"Join the conversation"),mk("span",null,"Sign up free to post, like and be part of the community."));
+      const su=mk("button","btn red","Sign up to post"),li=mk("button","xp-link","Log in");
+      su.type=li.type="button";su.onclick=()=>auth.open("signup");li.onclick=()=>auth.open("login");
+      acts.append(su,li);box.append(txt,acts);composer.append(box);return;
+    }
+    const n=nameOf(me),form=mk("form","xp-form"),ta=mk("textarea"),foot=mk("div","xp-form-foot"),count=mk("span","xp-count"),go=mk("button","btn red","Post"),msg=mk("p","xp-msg");
+    ta.name="body";ta.rows=3;ta.maxLength=MAX;ta.placeholder="What's on your mind, "+n+"?";ta.setAttribute("aria-label","Write a post");
+    go.type="submit";msg.setAttribute("role","status");
+    const upd=()=>{const left=MAX-ta.value.length;count.textContent=left;count.classList.toggle("low",left<=20);go.disabled=!ta.value.trim()};
+    ta.addEventListener("input",()=>{upd();ta.style.height="auto";ta.style.height=ta.scrollHeight+"px"});
+    ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();form.requestSubmit()}});
+    const fields=mk("div","xp-fields");fields.append(ta);
+    foot.append(mk("span","xp-hint","Ctrl + Enter to post"),count,go);
+    form.append(avatar(n),fields,foot,msg);
+    form.onsubmit=async e=>{
+      e.preventDefault();const body=ta.value.trim();if(!body)return;
+      if(!client)client=await auth.ready;if(!client){msg.textContent="Couldn't connect. Refresh the page and try again.";msg.classList.add("bad");return}
+      go.disabled=true;go.textContent="Posting…";msg.textContent="";msg.classList.remove("bad");
+      try{
+        const {data,error}=await client.from("posts").insert({body}).select(COLS).single();
+        if(error)throw error;
+        ta.value="";ta.style.height="";upd();
+        stat.textContent="";const c=card(data);c.classList.add("xp-new");feed.prepend(c);
+      }catch(err){msg.textContent=missingTable(err)?"The community feed isn't set up yet.":friendly(err);msg.classList.add("bad")}
+      finally{go.textContent="Post";upd()}
+    };
+    upd();composer.append(form);
+  }
+
+  /* one post */
+  function card(p){
+    const art=mk("article","xp-post"),main=mk("div","xp-main"),head=mk("div","xp-head"),acts=mk("div","xp-acts");
+    art.dataset.id=p.id;
+    const time=mk("time","xp-time",ago(p.created_at));time.dateTime=p.created_at;time.title=new Date(p.created_at).toLocaleString("en-IN");
+    head.append(mk("strong","xp-name",p.username||"member"),mk("span","xp-sep","·"),time);
+    const like=mk("button","xp-like");like.type="button";
+    let n=p.likes||0;
+    const paint=()=>{const on=liked.has(p.id);like.replaceChildren(mk("span","xp-heart",on?"♥":"♡"),mk("span",null,String(n)));like.classList.toggle("on",on);like.setAttribute("aria-pressed",on);like.setAttribute("aria-label",(on?"Unlike":"Like")+", "+n+(n===1?" like":" likes"))};
+    paint();
+    like.onclick=async()=>{
+      if(!me)return auth.open("signup");
+      const on=!liked.has(p.id);on?liked.add(p.id):liked.delete(p.id);n+=on?1:-1;paint();
+      if(on){like.classList.remove("pop");like.offsetWidth;like.classList.add("pop")}
+      const q=on?client.from("post_likes").insert({post_id:p.id}):client.from("post_likes").delete().eq("post_id",p.id).eq("user_id",me.id);
+      const {error}=await q;
+      if(error&&!/duplicate/i.test(error.message)){on?liked.delete(p.id):liked.add(p.id);n+=on?-1:1;paint()}
+    };
+    acts.append(like);
+    if(me&&p.user_id===me.id){
+      const del=mk("button","xp-del","Delete");del.type="button";del.setAttribute("aria-label","Delete your post");
+      del.onclick=async()=>{
+        if(!confirm("Delete this post? This can't be undone."))return;
+        del.disabled=true;
+        const {error}=await client.from("posts").delete().eq("id",p.id);
+        if(error){del.disabled=false;alert("Couldn't delete the post. Please try again.");return}
+        art.classList.add("xp-gone");setTimeout(()=>{art.remove();if(!feed.children.length)stat.textContent="No posts yet. Be the first to share something!"},350);
+      };
+      acts.append(del);
+    }
+    main.append(head,mk("p","xp-body",p.body),acts);
+    art.append(avatar(p.username),main);
+    return art;
+  }
+
+  /* feed */
+  async function load(reset){
+    if(loading)return;loading=true;busy(true);more.disabled=true;
+    if(reset){oldest=null;liked.clear()}
+    try{
+      let q=client.from("posts").select(COLS).order("created_at",{ascending:false}).limit(PAGE);
+      if(oldest)q=q.lt("created_at",oldest);
+      const {data,error}=await q;if(error)throw error;
+      if(me&&data.length){
+        const {data:mine}=await client.from("post_likes").select("post_id").in("post_id",data.map(p=>p.id));
+        (mine||[]).forEach(r=>liked.add(r.post_id));
+      }
+      if(reset)feed.replaceChildren();
+      feed.append(...data.map(card));
+      oldest=data.length?data[data.length-1].created_at:oldest;
+      more.hidden=data.length<PAGE;
+      stat.textContent=feed.children.length?"":"No posts yet. Be the first to share something!";
+    }catch(err){
+      stat.textContent=missingTable(err)?"The community feed isn't set up yet. Check back soon.":"Posts couldn't load. Refresh the page to try again.";
+    }finally{loading=false;busy(false);more.disabled=false}
+  }
+  more.onclick=()=>load(false);
+  setInterval(()=>feed.querySelectorAll("time.xp-time").forEach(t=>t.textContent=ago(t.dateTime)),60000);
+
+  auth.ready.then(c=>{
+    if(!c){stat.textContent="Couldn't connect to the community feed. Refresh the page to try again.";busy(false);return}
+    client=c;me=auth.user;renderComposer();load(true);
+    auth.onChange(u=>{if((u?.id||null)===(me?.id||null))return;me=u;renderComposer();load(true)});
+  });
+  renderComposer();
 })();
