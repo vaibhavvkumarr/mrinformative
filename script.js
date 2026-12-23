@@ -74,10 +74,27 @@ async function liveFacts(){
 function sampleFacts(){
   // Add each Cloudinary URL to that fact's image field; duplicate an entry to add a card.
   const facts=[
-    {big:"8 min",title:"It was already there in our vedas.",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1797320414/11_iyoloa.jpg"},
-    
+    {big:"7",title:"Why the bride and groom go round the fire 7 times.",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1798026521/22_onuvcr.jpg"},
+    {big:"1922",title:"The unbroken seal on Tutankhamun's tomb, untouched for 3,245 years.",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1798026519/9_c6icw2.jpg"},
+    {big:"🙏",title:"Hanuman Ji's footprints in Thailand.",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1798026519/12_lapkne.jpg"},
+    {big:"1962",title:"A 1962 Datsun Bluebird Deluxe cost Rs. 9,700.",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1798026516/3_zmgceu.jpg"},
+    {big:"1956",title:"Lata Mangeshkar on the cover of Vogue, March 1956.",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1798026516/2_zxw2tt.jpg"},
+    {big:"1993",title:"The most iconic photograph: do you know the story behind it?",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1798026517/5_ah9clv.jpg"},
+    {big:"9.19.13",title:"Nothing can satisfy a lusty mind: Srimad Bhagavatam 9.19.13.",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1798026521/18_yy5ehx.jpg"},
+    {big:"UFO",title:"UFO-shaped carved rocks found in Iran.",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1798026521/20_thlu34.jpg"},
+    {big:"🥜",title:"There is no butter in peanut butter.",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1798026631/18_ygihdv.png",old:true},
+    {big:"226",title:"Koi, one of the world's most expensive fish, can live up to 226 years.",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1798026631/19_osuqta.png",old:true},
+    {big:"🪱",title:"In ancient China, fever was treated with hot earthworm soup.",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1798026633/20_gvja2c.png",old:true},
+    {big:"🍂",title:"Why leaves change colour in autumn.",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1798026650/21_aeit8q.png",old:true},
+    {big:"Z",title:"The letter Z was removed from the alphabet for 200 years.",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1798026627/12_qqej8j.png",old:true},
+    {big:"$25K",title:"The most expensive dish in the world: Grand Velas tacos, about $25,000.",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1798026628/13_fsxjkw.png",old:true},
+    {big:"🍎",title:"An apple can last up to 10 months.",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1798026628/11_apucol.png",old:true},
+    {big:"36 kg",title:"A tiger can eat more than 36 kg of meat in one meal.",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1798026629/16_obccxo.png",old:true},
+    {big:"30,000",title:"A dragonfly eye has 30,000 lenses; a human eye has only one.",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1798026629/14_qk37nc.png",old:true},
+    {big:"🐆",title:"A cheetah can accelerate faster than a race car.",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1798026630/15_vbaz0n.png",old:true},
+    {big:"Barbie",title:"Barbie is named after her inventor's daughter, Barbara.",image:"https://res.cloudinary.com/dvvbfvvl1/image/upload/v1798026631/17_tmg7ic.png",old:true},
   ];
-  return facts.map(({big,title,image},i)=>{
+  return facts.map(({big,title,image,old},i)=>{
     const text=title;
     const cv=document.createElement("canvas");cv.width=800;cv.height=1000;const g=cv.getContext("2d");
     const bg=g.createLinearGradient(0,0,800,1000);bg.addColorStop(0,"#050304");bg.addColorStop(1,"#8d0a12");g.fillStyle=bg;g.fillRect(0,0,800,1000);
@@ -85,7 +102,7 @@ function sampleFacts(){
     g.fillStyle="#fff";g.font="40px system-ui,sans-serif";let line="",y=560;
     for(const w of text.split(" ")){if(g.measureText(line+w).width>640){g.fillText(line.trim(),400,y);y+=58;line=""}line+=w+" "}
     g.fillText(line.trim(),400,y);g.font="600 30px system-ui,sans-serif";g.fillStyle="#b7a3a5";g.fillText("MR INFORMATIVE",400,930);
-    return{file:"fact-sample-"+(i+1)+".png",title:text,src:image||cv.toDataURL("image/png"),likes:0};
+    return{file:"fact-sample-"+(i+1)+".png",title:text,src:image||cv.toDataURL("image/png"),likes:0,old:!!old};
   });
 }
 async function toBlob(src){
@@ -130,7 +147,12 @@ function card(f){
   if(!grid||!stat)return;
   try{
     const list=[...sampleFacts(),...await fromCloud(liveFacts)];
-    grid.append(...list.map(card));
+    // cards marked old:true go to the separate "older posts" grid below
+    const oldGrid=document.getElementById("old-facts-grid"),older=oldGrid?list.filter(f=>f.old):[];
+    grid.append(...list.filter(f=>!older.includes(f)).map(card));
+    // shuffle only the older posts, fresh on each visit (Fisher-Yates)
+    for(let i=older.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[older[i],older[j]]=[older[j],older[i]]}
+    if(older.length){oldGrid.append(...older.map(card));oldGrid.closest(".old-facts").hidden=false}
     showFact();
   }catch{grid.replaceChildren()}
 })();
