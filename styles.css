@@ -2331,3 +2331,75 @@ nav[aria-label="Main"] .brand.has-story::after{top:5px;bottom:5px;left:5px;right
 .ar-wname{font:800 1.05rem/1.25 var(--display);overflow-wrap:anywhere}
 .ar-wprize{color:#ffd28a;font-weight:700;font-size:.9rem}
 .ar-wchal{color:var(--mute);font-size:.84rem}
+
+/* welcome popup after the email is confirmed: same glass card as the login popup, with a celebration */
+dialog.hello{width:min(440px,calc(100% - 28px));overflow:hidden;padding-top:36px}
+dialog.hello[open]{animation:helloIn .6s cubic-bezier(.2,.9,.25,1.2) both}
+@keyframes helloIn{from{opacity:0;transform:translateY(24px) scale(.9);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
+.hello .auth-view{position:relative;z-index:1}
+.hello-ring{
+  position:relative;display:grid;place-items:center;width:92px;height:92px;margin-bottom:14px;border-radius:50%;
+  background:conic-gradient(from 0deg,transparent 0 55%,rgba(255,77,85,.9) 75%,#ffb199 85%,transparent 100%);
+  animation:helloSpin 3s linear infinite
+}
+.hello-ring::before{content:"";position:absolute;inset:3px;border-radius:50%;background:#12080a}
+.hello-ring .auth-ava{position:relative;z-index:1;margin:0;width:74px;height:74px;font-size:2rem;animation:helloSpin 3s linear infinite reverse}
+@keyframes helloSpin{to{transform:rotate(360deg)}}
+.hello-tag{
+  display:inline-flex;align-items:center;gap:7px;padding:6px 13px;margin-bottom:12px;border-radius:100px;
+  font:700 .74rem/1 var(--body);letter-spacing:.1em;text-transform:uppercase;color:#9fe8c4;
+  background:rgba(46,229,157,.1);border:1px solid rgba(46,229,157,.35)
+}
+.hello-tag svg,.hello-tag i{width:13px;height:13px}
+.hello-greet{margin:0 0 4px;font:600 .8rem/1.2 var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
+.hello-title{margin:0;font:800 1.6rem/1.2 var(--display);letter-spacing:-.01em;word-break:break-word}
+.hello-name{
+  background:linear-gradient(90deg,#fff 0%,#ffd1d3 30%,#ff4d55 50%,#ffd1d3 70%,#fff 100%);background-size:200% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;animation:wShine 4.5s linear infinite
+}
+.hello .auth-sub{word-break:normal;line-height:1.6;margin:10px 0 18px}
+.hello .auth-sub em{color:var(--hot);font-style:normal;font-weight:700}
+.hello-go{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;margin-bottom:16px}
+.hello-go a{
+  display:grid;justify-items:center;gap:6px;padding:12px 4px;border-radius:16px;text-decoration:none;
+  font:700 .78rem/1 var(--body);color:var(--paper);
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);
+  transition:transform .2s,background .2s,border-color .2s
+}
+.hello-go a svg,.hello-go a i{width:18px;height:18px;color:var(--hot)}
+.hello-go a:hover{transform:translateY(-3px);background:rgba(227,16,28,.16);border-color:rgba(255,77,85,.55)}
+.hello-go a:focus-visible{outline:2px solid #fff;outline-offset:2px}
+/* floating red sparks behind the card */
+.hello-sparks{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.hello-sparks i{
+  position:absolute;bottom:-12px;width:6px;height:6px;border-radius:50%;opacity:0;
+  background:radial-gradient(circle,#ffd1d3,#ff4d55 55%,transparent 70%);box-shadow:0 0 10px rgba(255,77,85,.8);
+  animation:helloSpark 4.5s ease-in infinite
+}
+.hello-sparks i:nth-child(1){left:6%;animation-delay:0s}
+.hello-sparks i:nth-child(2){left:14%;animation-delay:1.2s;width:4px;height:4px}
+.hello-sparks i:nth-child(3){left:22%;animation-delay:2.6s}
+.hello-sparks i:nth-child(4){left:30%;animation-delay:.6s;width:8px;height:8px}
+.hello-sparks i:nth-child(5){left:38%;animation-delay:3.4s;width:4px;height:4px}
+.hello-sparks i:nth-child(6){left:46%;animation-delay:1.8s}
+.hello-sparks i:nth-child(7){left:54%;animation-delay:.3s;width:5px;height:5px}
+.hello-sparks i:nth-child(8){left:62%;animation-delay:2.2s;width:8px;height:8px}
+.hello-sparks i:nth-child(9){left:70%;animation-delay:3.9s}
+.hello-sparks i:nth-child(10){left:78%;animation-delay:1s;width:4px;height:4px}
+.hello-sparks i:nth-child(11){left:86%;animation-delay:2.9s}
+.hello-sparks i:nth-child(12){left:94%;animation-delay:.9s;width:5px;height:5px}
+.hello-sparks i:nth-child(13){left:50%;animation-delay:4.2s;width:4px;height:4px}
+.hello-sparks i:nth-child(14){left:10%;animation-delay:3.1s;width:7px;height:7px}
+@keyframes helloSpark{
+  0%{opacity:0;transform:translateY(0) scale(.6)}
+  15%{opacity:1}
+  100%{opacity:0;transform:translateY(-480px) translateX(20px) scale(1.1)}
+}
+@media(max-width:420px){
+  .hello-go{grid-template-columns:repeat(2,1fr)}
+  .hello-title{font-size:1.35rem}
+}
+@media (prefers-reduced-motion:reduce){
+  dialog.hello[open],.hello-ring,.hello-ring .auth-ava,.hello-name{animation:none}
+  .hello-sparks{display:none}
+}
