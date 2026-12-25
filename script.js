@@ -569,6 +569,7 @@ document.querySelector("main")?.addEventListener("pointermove",e=>{
       <p class="auth-msg" role="status" aria-live="polite"></p>
       <button class="auth-go" type="submit">Log in</button>
     </form>
+    <a class="emp-link" href="https://vaibhavvkumarr.github.io/mr-informative-employee-login/"><i class="fas fa-briefcase" aria-hidden="true"></i><span class="emp-text">Employee Login</span><span class="emp-arrow" aria-hidden="true">→</span></a>
   </div>
   <div class="auth-view" data-view="in" hidden>
     <span class="auth-ava" aria-hidden="true"></span>

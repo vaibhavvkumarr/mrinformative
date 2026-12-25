@@ -1998,6 +1998,35 @@ dialog.auth::backdrop{background:rgba(5,3,4,.7);backdrop-filter:blur(6px);-webki
 .auth-msg{min-height:1.2em;margin:0;font-size:.86rem;color:#9fe8c4}
 .auth-msg:empty{min-height:0}
 .auth-msg.bad{color:#ff9a9e}
+/* employee login: shimmering red text, glowing underline and arrow on hover */
+.emp-link{
+  position:relative;display:inline-flex;align-items:center;gap:8px;margin:16px 0 -4px;padding:6px 4px;
+  font:800 .95rem/1.2 var(--display);color:var(--hot);text-decoration:none;transition:filter .3s
+}
+.emp-link svg{width:14px;height:14px;transition:transform .35s cubic-bezier(.2,.9,.25,1.4)}
+.emp-text{
+  background:linear-gradient(100deg,#ff5a62 0%,#ffb199 25%,#fff 50%,#ffb199 75%,#ff5a62 100%) 0 0/200% 100%;
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;
+  animation:empShimmer 4s linear infinite
+}
+.emp-arrow{transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.emp-link::after{
+  content:"";position:absolute;left:4px;right:4px;bottom:0;height:2px;border-radius:2px;
+  background:linear-gradient(90deg,transparent,#ff4d55 25%,#ffb199 50%,#ff4d55 75%,transparent);
+  box-shadow:0 0 12px rgba(255,77,85,.7);
+  opacity:.45;transform:scaleX(.4);transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .35s
+}
+.emp-link:hover,.emp-link:focus-visible{filter:drop-shadow(0 0 10px rgba(255,77,85,.65))}
+.emp-link:hover::after,.emp-link:focus-visible::after{opacity:1;transform:none}
+.emp-link:hover .emp-arrow,.emp-link:focus-visible .emp-arrow{transform:translateX(5px)}
+.emp-link:hover svg,.emp-link:focus-visible svg{transform:rotate(-10deg) scale(1.15)}
+.emp-link:active{transform:scale(.97)}
+.emp-link:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:6px}
+@keyframes empShimmer{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){
+  .emp-text{animation:none}
+  .emp-link,.emp-link::after,.emp-link svg,.emp-arrow{transition:none}
+}
 .auth-go{
   width:100%;padding:13px;border-radius:100px;cursor:pointer;
   font:800 .98rem/1 var(--display);color:#fff;border:1px solid rgba(255,154,158,.7);
