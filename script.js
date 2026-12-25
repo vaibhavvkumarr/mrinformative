@@ -46,6 +46,9 @@ route();
 /* ===== FACT IMAGES: paste your Supabase values here ===== */
 const SUPABASE_URL="https://xhisjdpgrwoldwjeapsl.supabase.co";
 const SUPABASE_KEY="sb_publishable_W2dFWogJu7xFwzY8OiegCg_flUOfF5r";   // publishable key. Never the secret key.
+// Your live website address, e.g. "https://mrinformative.netlify.app/". Email confirmation links open here.
+// Leave "" to send people back to the page they signed up on. Also add it in Supabase > Authentication > URL Configuration.
+const SITE_URL="";
 const BUCKET="facts";
 /* ======================================================== */
 const live=Boolean(SUPABASE_URL&&SUPABASE_KEY);
@@ -533,6 +536,11 @@ document.querySelector("main")?.addEventListener("pointermove",e=>{
   const mk=(t,cls,text)=>{const n=document.createElement(t);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
   const nameOf=u=>u.user_metadata?.username||u.email?.split("@")[0]||"friend";
 
+  // did we just arrive from the confirmation email? (read now, before Supabase clears the link)
+  const back=new URLSearchParams(location.hash.slice(1)+"&"+location.search.slice(1));
+  let justConfirmed=back.get("type")==="signup";
+  const linkError=back.get("error_description");
+
   // navbar button, right after "Jobs"
   const btn=mk("button","acct");btn.type="button";btn.setAttribute("aria-haspopup","dialog");
   links.after(btn);
@@ -561,6 +569,7 @@ document.querySelector("main")?.addEventListener("pointermove",e=>{
       <p class="auth-msg" role="status" aria-live="polite"></p>
       <button class="auth-go" type="submit">Log in</button>
     </form>
+    <a class="emp-link" href="https://vaibhavvkumarr.github.io/mr-informative-employee-login/"><i class="fas fa-briefcase" aria-hidden="true"></i><span class="emp-text">Employee Login</span><span class="emp-arrow" aria-hidden="true">→</span></a>
   </div>
   <div class="auth-view" data-view="in" hidden>
     <span class="auth-ava" aria-hidden="true"></span>
@@ -609,7 +618,39 @@ document.querySelector("main")?.addEventListener("pointermove",e=>{
   // keep the bar just under the navbar wherever the page is scrolled
   const place=()=>{if(!bar.hidden)bar.style.setProperty("--wtop",Math.round(nav.getBoundingClientRect().bottom+10)+"px")};
   addEventListener("scroll",place,{passive:true});addEventListener("resize",place);
+  // big "welcome aboard" popup, shown once right after the email is confirmed
+  function hello(u,n){
+    justConfirmed=false;
+    try{sessionStorage.setItem(SEEN,u.id||u.email)}catch{} // the big popup replaces the small bar this time
+    const d=mk("dialog","auth hello");d.setAttribute("aria-labelledby","hello-title");
+    const h=greeting();
+    d.innerHTML=`<button type="button" class="auth-x" aria-label="Close">&times;</button>
+    <span class="hello-sparks" aria-hidden="true">${"<i></i>".repeat(14)}</span>
+    <div class="auth-view">
+      <span class="hello-ring" aria-hidden="true"><span class="auth-ava"></span></span>
+      <span class="hello-tag"><i class="fas fa-circle-check" aria-hidden="true"></i> Email confirmed</span>
+      <p class="hello-greet"></p>
+      <h2 id="hello-title" class="hello-title">Welcome aboard, <span class="hello-name"></span>!</h2>
+      <p class="auth-sub">Your Mr Informative account is ready. Thanks for joining a community that never stops asking <em>why</em>. A new fact is waiting for you every day.</p>
+      <nav class="hello-go" aria-label="Start here">
+        <a href="facts.html"><i class="fas fa-lightbulb" aria-hidden="true"></i>Facts</a>
+        <a href="videos.html"><i class="fas fa-play" aria-hidden="true"></i>Videos</a>
+        <a href="books.html"><i class="fas fa-book" aria-hidden="true"></i>Books</a>
+        <a href="explore.html"><i class="fas fa-compass" aria-hidden="true"></i>Explore</a>
+      </nav>
+      <button type="button" class="auth-go">Start exploring</button>
+    </div>`;
+    d.querySelector(".auth-ava").textContent=n[0].toUpperCase();
+    d.querySelector(".hello-name").textContent=n;
+    d.querySelector(".hello-greet").textContent=h+"!";
+    const close=()=>d.close();
+    d.querySelector(".auth-x").onclick=close;d.querySelector(".auth-go").onclick=close;
+    d.addEventListener("click",e=>{if(e.target===d)close()});
+    d.addEventListener("close",()=>d.remove());
+    document.body.append(d);dlg.open&&dlg.close();d.showModal();d.querySelector(".auth-go").focus();
+  }
   function welcome(u,n){
+    if(justConfirmed)return hello(u,n);
     const id=u.id||u.email;
     let seen=false;try{seen=sessionStorage.getItem(SEEN)===id}catch{}
     if(seen||shownFor===id)return;
@@ -650,7 +691,8 @@ document.querySelector("main")?.addEventListener("pointermove",e=>{
   }
 
   // show the saved session straight away, before the library finishes loading
-  try{
+  // (skipped when coming back from the email: the new session arrives from the link instead)
+  if(!justConfirmed)try{
     for(let i=0;i<localStorage.length;i++){
       const k=localStorage.key(i);
       if(/^sb-.+-auth-token$/.test(k)){const s=JSON.parse(localStorage.getItem(k));if(s?.user)show(s.user);break}
@@ -662,6 +704,13 @@ document.querySelector("main")?.addEventListener("pointermove",e=>{
   $(".auth-x").onclick=()=>dlg.close();
   dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close()}); // click outside to close
   $(".auth-out").onclick=logout;
+
+  // confirmation link expired or already used: say so and offer to log in
+  if(linkError){
+    history.replaceState(null,"",location.pathname);
+    setTab("login");view();dlg.showModal();
+    say(/expired|invalid/i.test(linkError)?"That confirmation link has expired or was already used. Try logging in, or sign up again for a new link.":linkError,1);
+  }
 
   async function logout(){
     const c=await ready;
@@ -690,7 +739,8 @@ document.querySelector("main")?.addEventListener("pointermove",e=>{
       if(!c)throw new Error(live?"Couldn't load the login service. Check your internet.":"Accounts aren't switched on yet. Add "+(!SUPABASE_URL&&!SUPABASE_KEY?"SUPABASE_URL and SUPABASE_KEY":!SUPABASE_URL?"SUPABASE_URL":"SUPABASE_KEY")+" in script.js.");
       if(mode==="signup"){
         const options={data:{username:un}};
-        if(/^https?:$/.test(location.protocol))options.emailRedirectTo=location.href.split("#")[0];
+        if(SITE_URL)options.emailRedirectTo=SITE_URL;
+        else if(/^https?:$/.test(location.protocol))options.emailRedirectTo=location.href.split(/[?#]/)[0];
         const {data,error}=await c.auth.signUp({email,password:pw,options});
         if(error)throw error;
         if(data.user&&data.user.identities?.length===0)throw new Error("already registered");
