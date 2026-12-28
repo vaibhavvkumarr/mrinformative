@@ -29,9 +29,9 @@ document.querySelector(".menu").onclick=e=>setMenu(e.currentTarget.getAttribute(
 document.getElementById("menu-links").addEventListener("click",e=>{if(e.target.closest("a"))setMenu(false)});
 addEventListener("keydown",e=>{if(e.key==="Escape")setMenu(false)});
 function route(){
-  const names=["home","facts","videos","exclusive","purchase","development","jobs","arena","explore"],h=location.hash.slice(1);
+  const names=["home","facts","videos","exclusive","purchase","development","jobs","arena","explore","3d"],h=location.hash.slice(1);
   const file=location.pathname.split("/").pop()||"index.html";
-  const pageByFile={"index.html":"home","facts.html":"facts","videos.html":"videos","arena.html":"arena","exclusive.html":"exclusive","books.html":"purchase","apps.html":"development","jobs.html":"jobs","explore.html":"explore"};
+  const pageByFile={"index.html":"home","facts.html":"facts","videos.html":"videos","3d.html":"3d","arena.html":"arena","exclusive.html":"exclusive","books.html":"purchase","apps.html":"development","jobs.html":"jobs","explore.html":"explore"};
   const n=h.startsWith("fact-")?"facts":pageByFile[file]||"home";
   document.querySelectorAll(".page").forEach(p=>p.hidden=p.dataset.page!==n);
   document.querySelectorAll(".links a").forEach(a=>a.getAttribute("href")===file?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
@@ -214,6 +214,31 @@ function videoCard(v){
     grid.append(...list.filter(v=>!v.short).map(videoCard));
   }catch{grid.replaceChildren()}
 })();
+
+/* ===== 3D SHORTS: thumbnails are in images/3d. Replace DEMO_3D on each line with that Short's own link ===== */
+{
+  const DEMO_3D="https://www.youtube.com/@mr.informative/shorts"; // demo link, opens the channel's Shorts tab
+  const SHORTS_3D=[
+    {title:"Why do roads have these yellow strips?",img:"road-strips.jpg",link:DEMO_3D},
+    {title:"What if you get the wrong blood?",img:"galat-khoon.jpg",link:DEMO_3D,home:true},
+    {title:"Bihar 1981: India's deadliest train accident",img:"bihar-train-1981.jpg",link:DEMO_3D},
+    {title:"Why does your stomach tickle on a swing ride?",img:"jhoola-gudgudi.jpg",link:DEMO_3D,home:true},
+    {title:"Can welding light make you blind?",img:"welding-eyes.jpg",link:DEMO_3D},
+    {title:"Why do runners start at different points?",img:"race-start.jpg",link:DEMO_3D},
+    {title:"What is inside a pimple?",img:"pimple.jpg",link:DEMO_3D},
+    {title:"Kalpana Chawla's last flight",img:"kalpana-chawla.jpg",link:DEMO_3D,home:true},
+    {title:"The world's biggest cave: a 747 could fly in it",img:"biggest-cave-747.jpg",link:DEMO_3D,home:true},
+    {title:"This is eating your teeth",img:"tooth-germs.jpg",link:DEMO_3D},
+    {title:"₹5.78 crore looted from a moving train",img:"train-robbery-2016.jpg",link:DEMO_3D},
+    {title:"Why do teeth decay?",img:"tooth-decay.jpg",link:DEMO_3D},
+    {title:"Lane 1 vs lane 8: the 26 m difference",img:"race-start-2.jpg",link:DEMO_3D},
+    {title:"Bihar 1981: the train that fell into the river",img:"bihar-train-1981-2.jpg",link:DEMO_3D},
+    {title:"Where is the centre point of India?",img:"india-centre-point.jpg",link:DEMO_3D},
+  ];
+  const card3d=v=>videoCard({title:v.title,link:v.link,src:"images/3d/"+v.img});
+  document.getElementById("grid-3d")?.append(...SHORTS_3D.map(card3d));
+  document.getElementById("home-3d")?.append(...SHORTS_3D.filter(v=>v.home).map(card3d)); // home:true also shows it on the home page
+}
 
 /* ===== EXCLUSIVE: rows come from the "stories" table. This table is public:
    never store the paid video link in it. ===== */
