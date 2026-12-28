@@ -238,6 +238,34 @@ function videoCard(v){
   const card3d=v=>videoCard({title:v.title,link:v.link,src:"images/3d/"+v.img});
   document.getElementById("grid-3d")?.append(...SHORTS_3D.map(card3d));
   document.getElementById("home-3d")?.append(...SHORTS_3D.filter(v=>v.home).map(card3d)); // home:true also shows it on the home page
+
+  /* Home page: 3D wall of these thumbnails behind the hero. Neighbouring columns drift in opposite directions. */
+  const wall=document.getElementById("wall");
+  if(wall){
+    const cols=innerWidth<700?7:13,each=7;
+    wall.append(...Array.from({length:cols},(_,c)=>{
+      const col=document.createElement("div"),strip=document.createElement("div");
+      col.className="col";strip.className="strip";
+      col.style.setProperty("--i",c-(cols-1)/2);
+      col.style.setProperty("--at",(c*.37%1).toFixed(2));
+      // every column holds its thumbnails twice, so the drift loops without a jump
+      for(let i=0;i<each*2;i++){
+        const img=document.createElement("img");
+        img.alt="";img.decoding="async";
+        img.src="images/3d/"+SHORTS_3D[(c*each+i%each)%SHORTS_3D.length].img;
+        strip.append(img);
+      }
+      col.append(strip);
+      return col;
+    }));
+    const bg=wall.parentElement;
+    new IntersectionObserver(([e])=>bg.classList.toggle("paused",!e.isIntersecting)).observe(bg); // rest when scrolled away
+    if(matchMedia("(hover:hover) and (prefers-reduced-motion:no-preference)").matches)addEventListener("pointermove",e=>{
+      if(bg.classList.contains("paused"))return;
+      wall.style.setProperty("--ry",((e.clientX/innerWidth-.5)*7).toFixed(2));
+      wall.style.setProperty("--rx",((.5-e.clientY/innerHeight)*5).toFixed(2));
+    },{passive:true});
+  }
 }
 
 /* ===== EXCLUSIVE: rows come from the "stories" table. This table is public:
@@ -395,7 +423,7 @@ const EMAIL="";      // e.g. hello@yourdomain.com
     n.setAttribute("aria-label",name);n.title=name;g.className=icon;g.setAttribute("aria-hidden","true");t.className="fallback";t.textContent=name;
     if(url){n.href=url;if(!url.startsWith("mailto:")){n.target="_blank";n.rel="noopener"}}
     else{n.type="button";n.onclick=()=>{if(note)note.textContent=name+(name==="Email"?" address":" link")+" coming soon."}}
-    n.append(g,t);social.appendChild(n);
+    n.append(g,t);social?.appendChild(n);
   }
   if(!EMAIL||!mail)return;
   const a=document.createElement("a");a.href="mailto:"+EMAIL;a.textContent=EMAIL;
@@ -533,16 +561,18 @@ document.querySelector("main")?.addEventListener("pointermove",e=>{
 
 /* ===== global visit counter in the footer (free Abacus counter, no sign-up) ===== */
 (()=>{
-  const legal=document.querySelector("footer .legal");if(!legal)return;
+  const legal=document.querySelector("footer .legal"); // the home page has no footer: its visits are counted but not shown
   const NS="mrinformative-website",KEY="opens";
   const local=location.protocol==="file:"||/^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(location.hostname);
   let counted=false;try{counted=sessionStorage.getItem("mi-counted")==="1"}catch{}
   const hit=!local&&!counted; // count once per visit, not on every page change; never count local testing
+  if(!legal&&!hit)return;
   fetch(`https://abacus.jasoncameron.dev/${hit?"hit":"get"}/${NS}/${KEY}`)
     .then(r=>{if(!r.ok)throw 0;return r.json()})
     .then(({value})=>{
       if(typeof value!=="number")return;
       if(hit)try{sessionStorage.setItem("mi-counted","1")}catch{}
+      if(!legal)return;
       const box=document.createElement("span");box.className="visits";box.title="Total visits to this website";
       const n=document.createElement("b");box.append("👁 ",n,value===1?" visit worldwide":" visits worldwide");legal.append(box);
       const fmt=v=>Math.round(v).toLocaleString("en-IN");

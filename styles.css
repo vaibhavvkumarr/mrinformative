@@ -2438,3 +2438,53 @@ dialog.hello[open]{animation:helloIn .6s cubic-bezier(.2,.9,.25,1.2) both}
 .grid-3d .vid img{aspect-ratio:9/16}
 .grid.home-3d{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:820px){.grid.home-3d{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Home page: 3D wall of Shorts thumbnails with the hero as a glass card in front */
+.wall-bg{
+  --w:max(165px,12vw,16vh);
+  position:absolute;inset:0 0 auto;height:100vh;height:100svh;z-index:-1;
+  overflow:hidden;pointer-events:none;
+  perspective:calc(var(--w)*5);
+  background:#080404;
+}
+.wall-bg .wall{
+  position:absolute;top:50%;left:50%;
+  transform-style:preserve-3d;
+  transform:translateZ(calc(var(--w)*2.4)) rotateZ(-9deg) rotateX(calc(7deg + var(--rx,0)*1deg)) rotateY(calc(var(--ry,0)*1deg));
+  transition:transform .9s cubic-bezier(.2,.7,.2,1)
+}
+.wall-bg .col{
+  position:absolute;left:calc(var(--w)/-2);width:var(--w);
+  transform:rotateY(calc(var(--i)*-13.6deg)) translateZ(calc(var(--w)*-4.5))
+}
+.wall-bg .strip{position:absolute;inset:0 0 auto;transform:translateY(calc(-25% - var(--at)*50%))}
+.wall-bg img{
+  display:block;width:100%;height:auto;aspect-ratio:9/16;object-fit:cover;
+  margin-bottom:calc(var(--w)*.08);border-radius:calc(var(--w)*.05);background:#1a0d0c
+}
+.wall-bg .shade{
+  position:absolute;inset:0;
+  background:radial-gradient(circle at 50% 50%,rgba(196,20,10,.3),transparent 560px),radial-gradient(75% 95% at 50% 50%,rgba(8,4,4,.75),rgba(8,4,4,.35) 60%,rgba(8,4,4,.2)),linear-gradient(rgba(8,4,4,.6),transparent 25%)
+}
+@media (prefers-reduced-motion:no-preference){
+  .wall-bg .strip{animation:wall-drift 90s linear calc(var(--at)*-90s) infinite}
+  .wall-bg .col:nth-child(even) .strip{animation-direction:reverse}
+  .wall-bg.paused .strip{animation-play-state:paused}
+}
+@keyframes wall-drift{from{transform:translateY(-25%)}to{transform:translateY(-75%)}}
+
+.hero{
+  display:flex;justify-content:center;
+  min-height:calc(100vh - 100px);min-height:calc(100svh - 100px);
+  padding-block:20px 120px
+}
+.hero-card{
+  position:relative;
+  width:min(680px,100%);
+  padding:clamp(28px,5vw,44px) clamp(20px,5vw,44px);
+  text-align:center;
+  border:1px solid transparent;border-radius:26px;
+  background:radial-gradient(120% 60% at 50% 0%,rgba(255,255,255,.16),transparent 70%) padding-box,linear-gradient(180deg,rgba(42,26,26,.93),rgba(13,8,8,.95)) padding-box,linear-gradient(160deg,#ff8d80,#6e1511 30%,#3a1d1b 62%,#d4170d) border-box;
+  box-shadow:inset 0 1px rgba(255,255,255,.4),0 40px 90px -20px #000,0 0 110px -10px rgba(224,16,0,.45)
+}
+.hero h1{font-size:clamp(1.75rem,4.6vw,2.7rem);line-height:1.16}
